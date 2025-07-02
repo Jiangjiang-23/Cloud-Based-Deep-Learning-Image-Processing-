@@ -42,7 +42,7 @@ function Login({ setTokenFn }) { // Removed token from props
 
     // Make POST request to log in the user
     axios
-      .post('http://localhost:5005/admin/auth/login', {
+      .post('http://localhost:5005/api/login', {
         email,
         password,
       })

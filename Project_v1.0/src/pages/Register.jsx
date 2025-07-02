@@ -48,7 +48,7 @@ function Register({ setTokenFn }) {
       if (token) {
         localStorage.setItem('token', token);
         setTokenFn(token);
-        navigate('/welcome');
+        navigate('/dashboard');
       } else {
         setError({ register: 'Registration failed. No token received.' });
       }
