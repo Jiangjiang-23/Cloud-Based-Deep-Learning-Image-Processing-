@@ -44,6 +44,9 @@ import Dashboard from './pages/Dashboard.jsx';
 import TrainAndInfer from './pages/TrainAndInfer.jsx';
 import TrainPreview from './pages/TrainPreview.jsx';
 import InferParameter from './pages/InferParameter.jsx';
+import History from './pages/History.jsx';
+import StartTask from './pages/StartTask.jsx';
+
 // import EditPresentation from './pages/editPresentation.jsx'; // go to the edit presentation page
 // import PresentationPreview from './pages/presentationPreview.jsx';// go to the presentation page
 
@@ -82,6 +85,8 @@ function App() {
         <Route path="/TrainAndInfer" element={<TrainAndInfer />} />
         <Route path="/TrainPreview" element={<TrainPreview />} /> 
         <Route path="/InferParameter" element={<InferParameter />} />
+        <Route path="/history" element={<History />} />
+        <Route path="/start" element={<StartTask />} />
         {/* For the url */}
         {/* <Route 
           path="/presentation/:id/slide/:slideNumber" 
