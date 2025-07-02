@@ -1,140 +1,136 @@
-import { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import {
+  Box, Button, Typography, Container, Grid,
+  AppBar, Toolbar, Avatar, Paper
+} from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-// import NewPresentDialog from '../component/NewPresentDialog.jsx';
-// import PresentationList from '../component/presentationList.jsx';
 import Logout from '../pages/Logout.jsx';
-// import { getStore, pushStore } from '../component/storeService.jsx';
-import { AppBar, Toolbar, Typography, Container } from '@mui/material';
 
-// Dashboard component to display all presentations and handle data fetching and manipulation
-function Dashboard({ token, setToken }) {
+const Dashboard = ({ token: propToken, setToken }) => {
   const navigate = useNavigate();
-  const [storeData, setStoreData] = useState({}); // Store data for all presentations
+  const [token] = useState(() => propToken || localStorage.getItem('token') || '');
 
-  // Function to fetch data from the backend and update the store
-  const fetchStoreData = () => {
-    getStore(new Date().getTime())  // Pass a timestamp to prevent caching
-      .then((data) => {
-        console.log("Fetched data from backend:", data.store); // Log fetched data for debugging
-        if (data && data.store) {
-          setStoreData(data.store); // Update storeData if data exists
-        } else {
-          setStoreData({});
-        }
-      })
-      .catch((error) => {
-        console.error("Error fetching store data:", error);
-      });
-  };  
+  const [lrFiles, setLrFiles] = useState(null);
+  const [hrFiles, setHrFiles] = useState(null);
 
-  // useEffect hook to check for token and fetch data on component mount
-  // 这里删除的代码用于直接检测是否能够进入dashboard 页面
-//   useEffect(() => {
-//     const token = localStorage.getItem('token');
-//     if (!token) {
-//       navigate('/login');  // Redirect to login if token is missing
-//     } else {
-//       fetchStoreData(); // Fetch data on page load
-//     }
-//   }, [navigate]);
+  const handleLrUpload = (e) => {
+    setLrFiles(e.target.files);
+  };
 
-  // Function to add a new presentation to the store
-//   const addNewPresentation = (newPresentation) => {
-//     const newId = Date.now();  // Use timestamp as a unique ID
-    
-//     // Add ID to the new presentation object
-//     const updatedPresentation = { ...newPresentation, id: newId }; 
-  
-//     // Update store data with the new presentation
-//     const updatedStoreData = {
-//       ...storeData,
-//       [newId]: updatedPresentation,
-//     };
-  
-//     pushStore(updatedStoreData)
-//       .then(() => {
-//         fetchStoreData(); // Refetch data after updating
-//       })
-//       .catch((error) => {
-//         console.error("Error adding data:", error);
-//       });
-//   };
-  
-  // Function to update an existing presentation
-//   const updatePresentation = (updatedPresentation) => {
-//     console.log("Attempting to update ID:", updatedPresentation.id); // Log ID to be updated
-//     console.log("Current store data:", storeData); // Log current store data for debugging
-  
-//     // Update store data with modified fields
-//     const updatedStoreData = {
-//       ...storeData,
-//       [updatedPresentation.id]: {
-//         ...storeData[updatedPresentation.id], // Retain existing data
-//         title: updatedPresentation.title,
-//         description: updatedPresentation.description,
-//         // Add other fields to be updated here if needed
-//       },
-//     };
-  
-//     pushStore(updatedStoreData)
-//       .then(() => {
-//         fetchStoreData(); // Refetch data after updating
-//       })
-//       .catch((error) => {
-//         console.error("Error updating data:", error);
-//       });
-//   };
-  
-  // Function to delete a presentation by its ID
-//   const deletePresentation = (presentationId) => {
-//     console.log("Attempting to delete ID:", presentationId); // Log ID to be deleted
-//     console.log("Store data:", storeData); // Log current store data for debugging
-    
-//     // Remove presentation from store data
-//     const updatedStoreData = { ...storeData };
-//     delete updatedStoreData[presentationId];
+  const handleHrUpload = (e) => {
+    setHrFiles(e.target.files);
+  };
 
-    
-//     pushStore(updatedStoreData)
-//       .then(() => {
-//         fetchStoreData(); // Refetch data after deletion
-//       })
-//       .catch((error) => {
-//         console.error("Error deleting data:", error);
-//       });
-//   };
-  
-  // Render the dashboard with AppBar, new presentation dialog, and presentation list
+  const extractFolderName = (files) => {
+    if (!files || files.length === 0) return 'Unknown';
+    const fullPath = files[0].webkitRelativePath || files[0].name;
+    const parts = fullPath.split('/');
+    return parts.length > 1 ? parts[0] : 'Unknown';
+  };
+
+  const handleStart = () => {
+    if (!lrFiles || !hrFiles) {
+      alert('Please upload both LR and HR folders before starting.');
+      return;
+    }
+
+    const lrFolderName = extractFolderName(lrFiles);
+    const hrFolderName = extractFolderName(hrFiles);
+    const uploadProgress = 100;
+
+    navigate('/start', {
+      state: { lrFolderName, hrFolderName, uploadProgress }
+    });
+  };
+
   return (
-    <div>
-      {/* AppBar with Logout button */}
-      <AppBar position="static" sx={{ bgcolor: '#333', color: 'white' }}>
+    <Box>
+      {/* 顶部导航栏 */}
+      <AppBar position="static" sx={{ bgcolor: '#333' }}>
         <Toolbar>
-          <Typography variant="h6" component="div" sx={{ flexGrow: 1, fontWeight: 'bold' }}>
+          <Typography variant="h6" sx={{ flexGrow: 1, fontWeight: 'bold' }}>
             Dashboard
           </Typography>
-          {token && <Logout token={token} setToken={setToken} />}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Avatar
+              alt="User Avatar"
+              src={token ? 'https://i.pravatar.cc/150?img=3' : ''}
+              sx={{ cursor: 'pointer', bgcolor: token ? 'default' : '#eee' }}
+              onClick={() => navigate('/profile')}
+            />
+            {token && <Logout token={token} setToken={setToken} />}
+          </Box>
         </Toolbar>
       </AppBar>
 
-      {/* Container for presentations and controls */}
-      <Container sx={{ textAlign: 'center'}}>
-        <Typography variant="h4" sx={{ textAlign: 'center', color: 'text.primary', mb: 4, mt:10 }}>
-          All Presentations. Take your pick.
+      {/* 主体内容 */}
+      <Container maxWidth="lg" sx={{ mt: 8 }}>
+        <Typography variant="h4" align="center" gutterBottom>
+          CT Super-Resolution Portal
         </Typography>
-        
-        {/* Dialog to add a new presentation */}
-        {/* <NewPresentDialog addNewPresentation={addNewPresentation}/> */}
-        
-        {/* List of all presentations */}
-        {/* <PresentationList 
-          presentations={Object.values(storeData)} 
-          updatePresentation={updatePresentation} 
-          deletePresentation={deletePresentation} 
-        /> */}
+
+        <Typography variant="subtitle1" align="center" sx={{ mb: 6 }}>
+          Upload your 3D Tiff stacks below
+        </Typography>
+
+        {/* 上传功能块区域 */}
+        <Grid container spacing={6} justifyContent="center">
+          {/* Low Resolution Upload */}
+          <Grid item xs={12} md={6}>
+            <Paper elevation={6} sx={{ p: 5, height: 240, borderRadius: 3 }}>
+              <Box display="flex" flexDirection="column" alignItems="center" justifyContent="center" height="100%" gap={2}>
+                <Typography variant="h6">Low Resolution Folder</Typography>
+                <input
+                  type="file"
+                  webkitdirectory="true"
+                  directory=""
+                  multiple
+                  onChange={handleLrUpload}
+                />
+              </Box>
+            </Paper>
+          </Grid>
+
+          {/* High Resolution Upload */}
+          <Grid item xs={12} md={6}>
+            <Paper elevation={6} sx={{ p: 5, height: 240, borderRadius: 3 }}>
+              <Box display="flex" flexDirection="column" alignItems="center" justifyContent="center" height="100%" gap={2}>
+                <Typography variant="h6">High Resolution Folder</Typography>
+                <input
+                  type="file"
+                  webkitdirectory="true"
+                  directory=""
+                  multiple
+                  onChange={handleHrUpload}
+                />
+              </Box>
+            </Paper>
+          </Grid>
+        </Grid>
+
+        {/* 分隔线或留白 */}
+        <Box sx={{ mt: 6 }} />
+
+        {/* 按钮区域 */}
+        <Box display="flex" justifyContent="center" gap={5}>
+          <Button
+            variant="outlined"
+            onClick={() => navigate('/history')}
+            sx={{ px: 4, py: 1.5, fontSize: '1rem' }}
+          >
+            View Training History
+          </Button>
+          <Button
+            variant="contained"
+            onClick={handleStart}
+            sx={{ px: 4, py: 1.5, fontSize: '1rem' }}
+          >
+            Start Super-Resolution
+          </Button>
+        </Box>
       </Container>
-    </div>
+    </Box>
   );
-}
+};
 
 export default Dashboard;
