@@ -40,6 +40,10 @@ import { Navigate, Routes, Route, BrowserRouter, useParams } from "react-router-
 import Register from "./pages/Register.jsx";
 import Login from "./pages/Login.jsx";
 import Dashboard from './pages/Dashboard.jsx';
+
+import TrainAndInfer from './pages/TrainAndInfer.jsx';
+import TrainPreview from './pages/TrainPreview.jsx';
+import InferParameter from './pages/InferParameter.jsx';
 // import EditPresentation from './pages/editPresentation.jsx'; // go to the edit presentation page
 // import PresentationPreview from './pages/presentationPreview.jsx';// go to the presentation page
 
@@ -74,7 +78,10 @@ function App() {
         <Route path="/dashboard" element={<Dashboard token={token} setToken={setToken} />} /> 
         <Route path="/register" element={<Register token={token} setTokenFn={setToken} />} />
         <Route path="/login" element={<Login token={token} setTokenFn={setToken} />} />
-        
+
+        <Route path="/TrainAndInfer" element={<TrainAndInfer />} />
+        <Route path="/TrainPreview" element={<TrainPreview />} /> 
+        <Route path="/InferParameter" element={<InferParameter />} />
         {/* For the url */}
         {/* <Route 
           path="/presentation/:id/slide/:slideNumber" 
