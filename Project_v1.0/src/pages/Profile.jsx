@@ -190,18 +190,18 @@ function Profile({ token: propToken, setTokenFn }) {
   const navigate = useNavigate();
   const [token] = useState(() => propToken || localStorage.getItem('token') || '');
 
-  // ------- 表单字段 -------
-  const [email, setEmail] = useState('');
-  const [username, setUsername] = useState('');
+  /* -------- 表单字段 -------- */
+  const [email,        setEmail]        = useState('');
+  const [username,     setUsername]     = useState('');
   const [organization, setOrganization] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [avatarUrl,    setAvatarUrl]    = useState('');
+  const [password,     setPassword]     = useState('');
 
-  const [error, setError] = useState({});
-  const [loading, setLoading] = useState(true);
-  const [editMode, setEditMode] = useState(false);
-  const [avatarFile, setAvatarFile] = useState(null);      // 本地选中的文件
+  /* -------- 其它状态 -------- */
+  const [error,  setError]  = useState({});
+  const [loading,setLoading]= useState(true);
+  const [editMode,setEditMode]=useState(false);
+  const [avatarFile, setAvatarFile] = useState(null);
   const fileInputRef = useRef(null);
 
   /* -------- 拉取资料 -------- */
@@ -228,17 +228,14 @@ function Profile({ token: propToken, setTokenFn }) {
   /* -------- 校验 -------- */
   const validate = () => {
     const e = {};
-    if (!email.trim()) e.email = 'Email is required';
-    else if (!validateEmail(email)) e.email = 'Invalid email';
+    if (!email.trim())            e.email        = 'Email is required';
+    else if (!validateEmail(email))e.email        = 'Invalid email';
+    if (!username.trim())         e.username     = 'Username is required';
+    if (!organization.trim())     e.organization = 'Organization is required';
 
-    if (!username.trim()) e.username = 'Username is required';
-    if (!organization.trim()) e.organization = 'Organization is required';
+    if (editMode && !password.trim())
+      e.password = 'Password is required';
 
-    if (editMode) {
-      if (!password.trim()) e.password = 'Password is required';
-      if (!confirmPassword.trim()) e.confirmPassword = 'Please confirm password';
-      else if (password !== confirmPassword) e.confirmPassword = 'Passwords do not match';
-    }
     return e;
   };
 
@@ -248,7 +245,6 @@ function Profile({ token: propToken, setTokenFn }) {
     if (Object.keys(e).length) return setError(e);
 
     try {
-      // 若选了本地文件 → 用 multipart/form-data；否则走普通 JSON
       if (avatarFile) {
         const form = new FormData();
         form.append('avatar', avatarFile);
@@ -267,8 +263,7 @@ function Profile({ token: propToken, setTokenFn }) {
         );
       }
       setEditMode(false);
-      setPassword('');               // 清空敏感字段
-      setConfirmPassword('');
+      setPassword('');
       setAvatarFile(null);
     } catch (err) {
       setError({ save: err.response?.data?.error || 'Update failed' });
@@ -277,7 +272,7 @@ function Profile({ token: propToken, setTokenFn }) {
 
   /* -------- 头像选择 -------- */
   const handleAvatarClick = () => fileInputRef.current?.click();
-  const handleFileChange = (e) => {
+  const handleFileChange  = (e) => {
     const file = e.target.files[0];
     if (file) {
       setAvatarFile(file);
@@ -285,7 +280,8 @@ function Profile({ token: propToken, setTokenFn }) {
     }
   };
 
-  if (loading) return <Typography align="center" sx={{ mt: 10 }}>Loading…</Typography>;
+  if (loading)
+    return <Typography align="center" sx={{ mt: 10 }}>Loading…</Typography>;
 
   return (
     <>
@@ -298,68 +294,56 @@ function Profile({ token: propToken, setTokenFn }) {
 
       <Box component="main" sx={{ mt: 10, display: 'flex', justifyContent: 'center' }}>
         <Box sx={{ width: 400, p: 4, border: '1px solid #ddd', borderRadius: 2, boxShadow: 3, bgcolor: '#fafafa' }}>
-          {/* ------------------ 视图模式 ------------------ */}
+          {/* ---------- 只读视图 ---------- */}
           {!editMode && (
             <>
-              <Avatar
-                src={avatarUrl}
-                alt={username}
-                sx={{ width: 120, height: 120, mx: 'auto', mb: 2 }}
-              >
+              <Avatar src={avatarUrl} alt={username}
+                      sx={{ width: 120, height: 120, mx: 'auto', mb: 2 }}>
                 {username.charAt(0).toUpperCase()}
               </Avatar>
               <Typography variant="h5" gutterBottom align="center">{username}</Typography>
               <Typography>Email: {email}</Typography>
               <Typography>Organization: {organization}</Typography>
 
-              <Button fullWidth variant="contained" sx={{ mt: 3 }} onClick={() => setEditMode(true)}>
+              <Button fullWidth variant="contained" sx={{ mt: 3 }}
+                      onClick={() => setEditMode(true)}>
                 Edit
               </Button>
             </>
           )}
 
-          {/* ------------------ 编辑模式 ------------------ */}
+          {/* ---------- 编辑视图 ---------- */}
           {editMode && (
             <Stack spacing={2}>
               {/* 头像上传/URL */}
               <Box sx={{ textAlign: 'center' }}>
-                <Avatar src={avatarUrl} sx={{ width: 120, height: 120, mx: 'auto', mb: 1 }} />
-                <input
-                  type="file"
-                  accept="image/*"
-                  ref={fileInputRef}
-                  hidden
-                  onChange={handleFileChange}
-                />
+                <Avatar src={avatarUrl}
+                        sx={{ width: 120, height: 120, mx: 'auto', mb: 1 }} />
+                <input type="file" accept="image/*"
+                       ref={fileInputRef} hidden onChange={handleFileChange} />
                 <IconButton onClick={handleAvatarClick}><PhotoCameraIcon /></IconButton>
-                <TextField
-                  label="Avatar URL"
-                  fullWidth
-                  value={avatarUrl}
-                  onChange={(e) => setAvatarUrl(e.target.value)}
-                  sx={{ mt: 1 }}
-                />
+                <TextField label="Avatar URL" fullWidth sx={{ mt: 1 }}
+                           value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} />
               </Box>
 
-              <TextField label="Email" value={email} error={!!error.email} helperText={error.email}
-                onChange={(e) => setEmail(e.target.value)} />
-              <TextField label="Username" value={username} error={!!error.username} helperText={error.username}
-                onChange={(e) => setUsername(e.target.value)} />
-              <TextField label="Organization" value={organization}
-                error={!!error.organization} helperText={error.organization}
-                onChange={(e) => setOrganization(e.target.value)} />
-              <TextField label="New Password" type="password" value={password}
-                error={!!error.password} helperText={error.password}
-                onChange={(e) => setPassword(e.target.value)} />
-              <TextField label="Confirm Password" type="password" value={confirmPassword}
-                error={!!error.confirmPassword} helperText={error.confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)} />
+              <TextField label="Email"       fullWidth value={email}
+                         error={!!error.email} helperText={error.email}
+                         onChange={(e) => setEmail(e.target.value)} />
+              <TextField label="Username"    fullWidth value={username}
+                         error={!!error.username} helperText={error.username}
+                         onChange={(e) => setUsername(e.target.value)} />
+              <TextField label="Organization"fullWidth value={organization}
+                         error={!!error.organization} helperText={error.organization}
+                         onChange={(e) => setOrganization(e.target.value)} />
+              <TextField label="New Password" type="password" fullWidth value={password}
+                         error={!!error.password} helperText={error.password}
+                         onChange={(e) => setPassword(e.target.value)} />
 
               {error.save && <Typography color="error">{error.save}</Typography>}
 
               <Stack direction="row" spacing={2} justifyContent="center">
                 <Button variant="contained" onClick={handleSave}>Save</Button>
-                <Button variant="outlined" onClick={() => setEditMode(false)}>Cancel</Button>
+                <Button variant="outlined"  onClick={() => setEditMode(false)}>Cancel</Button>
               </Stack>
             </Stack>
           )}
@@ -370,3 +354,4 @@ function Profile({ token: propToken, setTokenFn }) {
 }
 
 export default Profile;
+
