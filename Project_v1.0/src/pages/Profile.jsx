@@ -12,7 +12,7 @@ import Logout from '../pages/Logout.jsx';
 
 const validateEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
-function Profile({ token: propToken, setTokenFn }) {
+function Profile({ token: propToken, setToken }) {
   const navigate = useNavigate();
   const [token] = useState(() => propToken || localStorage.getItem('token') || '');
 
@@ -115,6 +115,7 @@ function Profile({ token: propToken, setTokenFn }) {
         <Toolbar>
           <Typography variant="h6" sx={{ flexGrow: 1 }}>Profile</Typography>
           {token && <Logout token={token} setToken={setToken} />}
+        
         </Toolbar>
       </AppBar>
 
