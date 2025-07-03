@@ -1,25 +1,40 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Box, Button, Typography, Container, Grid,
   AppBar, Toolbar, Avatar, Paper
 } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import Logout from '../pages/Logout.jsx';
+import axios from 'axios';
 
 const Dashboard = ({ token: propToken, setToken }) => {
   const navigate = useNavigate();
+
   const [token] = useState(() => propToken || localStorage.getItem('token') || '');
+  const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
 
   const [lrFiles, setLrFiles] = useState(null);
   const [hrFiles, setHrFiles] = useState(null);
 
-  const handleLrUpload = (e) => {
-    setLrFiles(e.target.files);
-  };
+  // ✅ 拉取 profile 获取 avatarUrl
+  useEffect(() => {
+    const fetchAvatar = async () => {
+      try {
+        const res = await axios.get('http://localhost:5005/api/profile', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const avatarUrl = res.data.avatarUrl || '';
+        setAvatar(avatarUrl);
+        localStorage.setItem('avatar', avatarUrl);
+      } catch (err) {
+        console.error("Failed to fetch avatar:", err);
+      }
+    };
+    if (token) fetchAvatar();
+  }, [token]);
 
-  const handleHrUpload = (e) => {
-    setHrFiles(e.target.files);
-  };
+  const handleLrUpload = (e) => setLrFiles(e.target.files);
+  const handleHrUpload = (e) => setHrFiles(e.target.files);
 
   const extractFolderName = (files) => {
     if (!files || files.length === 0) return 'Unknown';
@@ -45,7 +60,6 @@ const Dashboard = ({ token: propToken, setToken }) => {
 
   return (
     <Box>
-      {/* 顶部导航栏 */}
       <AppBar position="static" sx={{ bgcolor: '#333' }}>
         <Toolbar>
           <Typography variant="h6" sx={{ flexGrow: 1, fontWeight: 'bold' }}>
@@ -54,8 +68,11 @@ const Dashboard = ({ token: propToken, setToken }) => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Avatar
               alt="User Avatar"
-              src={token ? 'https://i.pravatar.cc/150?img=3' : ''}
-              sx={{ cursor: 'pointer', bgcolor: token ? 'default' : '#eee' }}
+              src={avatar || undefined}
+              sx={{
+                cursor: 'pointer',
+                bgcolor: avatar ? 'transparent' : '#eee'
+              }}
               onClick={() => navigate('/profile')}
             />
             {token && <Logout token={token} setToken={setToken} />}
@@ -63,55 +80,35 @@ const Dashboard = ({ token: propToken, setToken }) => {
         </Toolbar>
       </AppBar>
 
-      {/* 主体内容 */}
       <Container maxWidth="lg" sx={{ mt: 8 }}>
         <Typography variant="h4" align="center" gutterBottom>
           CT Super-Resolution Portal
         </Typography>
-
         <Typography variant="subtitle1" align="center" sx={{ mb: 6 }}>
           Upload your 3D Tiff stacks below
         </Typography>
 
-        {/* 上传功能块区域 */}
         <Grid container spacing={6} justifyContent="center">
-          {/* Low Resolution Upload */}
           <Grid item xs={12} md={6}>
             <Paper elevation={6} sx={{ p: 5, height: 240, borderRadius: 3 }}>
               <Box display="flex" flexDirection="column" alignItems="center" justifyContent="center" height="100%" gap={2}>
                 <Typography variant="h6">Low Resolution Folder</Typography>
-                <input
-                  type="file"
-                  webkitdirectory="true"
-                  directory=""
-                  multiple
-                  onChange={handleLrUpload}
-                />
+                <input type="file" webkitdirectory="true" directory="" multiple onChange={handleLrUpload} />
               </Box>
             </Paper>
           </Grid>
 
-          {/* High Resolution Upload */}
           <Grid item xs={12} md={6}>
             <Paper elevation={6} sx={{ p: 5, height: 240, borderRadius: 3 }}>
               <Box display="flex" flexDirection="column" alignItems="center" justifyContent="center" height="100%" gap={2}>
                 <Typography variant="h6">High Resolution Folder</Typography>
-                <input
-                  type="file"
-                  webkitdirectory="true"
-                  directory=""
-                  multiple
-                  onChange={handleHrUpload}
-                />
+                <input type="file" webkitdirectory="true" directory="" multiple onChange={handleHrUpload} />
               </Box>
             </Paper>
           </Grid>
         </Grid>
 
-        {/* 分隔线或留白 */}
         <Box sx={{ mt: 6 }} />
-
-        {/* 按钮区域 */}
         <Box display="flex" justifyContent="center" gap={5}>
           <Button
             variant="outlined"

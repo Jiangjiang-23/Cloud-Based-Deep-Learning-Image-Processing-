@@ -52,60 +52,113 @@
 // export default TrainAndInfer;
 
 
-import React from 'react';
-import { Box, Button, Typography } from '@mui/material';
-import { useNavigate } from 'react-router-dom'; // useNavigate
+import React, { useEffect, useState } from 'react';
+import {
+  AppBar, Toolbar, Avatar, Box, Button, Typography
+} from '@mui/material';
+import { useNavigate } from 'react-router-dom';
+import Logout from '../pages/Logout.jsx';
+import axios from 'axios';
 
-function TrainAndInfer() {
-  const navigate = useNavigate(); 
+function TrainAndInfer({ token: propToken, setToken }) {
+  const navigate = useNavigate();
+
+  const [token] = useState(() => propToken || localStorage.getItem('token') || '');
+  const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
+
+  // 拉取头像
+  useEffect(() => {
+    const fetchAvatar = async () => {
+      try {
+        const res = await axios.get('http://localhost:5005/api/profile', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const avatarUrl = res.data.avatarUrl || '';
+        setAvatar(avatarUrl);
+        localStorage.setItem('avatar', avatarUrl);
+      } catch (err) {
+        console.error("Failed to fetch avatar:", err);
+      }
+    };
+    if (token) fetchAvatar();
+  }, [token]);
 
   return (
-    <Box
-      sx={{
-        height: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        alignItems: 'center',
-        bgcolor: '#fff',
-      }}
-    >
-      {/* 标题 */}
-      <Box sx={{ position: 'relative', top: '-100px' }}>
-        <Typography sx={{ fontSize: '60px', fontWeight: 'bold' }}>
-          Train{"\u00A0\u00A0"}&{"\u00A0\u00A0"}Infer
-        </Typography>
-      </Box>
+    <Box>
+      {/* 顶部导航栏 */}
+      <AppBar position="static" sx={{ bgcolor: '#333' }}>
+        <Toolbar>
+          <Button
+            onClick={() => navigate('/dashboard')}
+            sx={{
+              color: 'white',
+              fontWeight: 'bold',
+              textTransform: 'none',
+              fontSize: '1.2rem'
+            }}
+          >
+            Dashboard
+          </Button>
+          <Box sx={{ flexGrow: 1 }} />
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Avatar
+              alt="User Avatar"
+              src={avatar || undefined}
+              sx={{
+                cursor: 'pointer',
+                bgcolor: avatar ? 'transparent' : '#eee'
+              }}
+              onClick={() => navigate('/profile')}
+            />
+            {token && <Logout token={token} setToken={setToken} />}
+          </Box>
+        </Toolbar>
+      </AppBar>
 
-      {/* 按钮区域 */}
+      {/* 页面主体内容 */}
       <Box
         sx={{
+          height: 'calc(100vh - 64px)',
           display: 'flex',
-          gap: 4,
+          flexDirection: 'column',
+          justifyContent: 'center',
+          alignItems: 'center',
+          bgcolor: '#fff',
         }}
       >
-        <Button
-          variant="contained"
-          color="primary"
-          size="large"
-          sx={{ minWidth: 120 }}
-          onClick={() => navigate('/TrainPreview')} // TrainPreview
-        >
-          TRAIN
-        </Button>
+        {/* 标题 */}
+        <Box sx={{ position: 'relative', top: '-100px' }}>
+          <Typography sx={{ fontSize: '60px', fontWeight: 'bold' }}>
+            Train{"\u00A0\u00A0"}&{"\u00A0\u00A0"}Infer
+          </Typography>
+        </Box>
 
-        <Button
-          variant="contained"
-          color="primary"
-          size="large"
-          sx={{ minWidth: 120 }}
-          onClick={() => navigate('/InferParameter')} // InferParameter
-        >
-          INFER
-        </Button>
+        {/* 按钮区域 */}
+        <Box sx={{ display: 'flex', gap: 4 }}>
+          <Button
+            variant="contained"
+            color="primary"
+            size="large"
+            sx={{ minWidth: 120 }}
+            onClick={() => navigate('/TrainPreview')}
+          >
+            TRAIN
+          </Button>
+
+          <Button
+            variant="contained"
+            color="primary"
+            size="large"
+            sx={{ minWidth: 120 }}
+            onClick={() => navigate('/InferParameter')}
+          >
+            INFER
+          </Button>
+        </Box>
       </Box>
     </Box>
   );
 }
 
 export default TrainAndInfer;
+

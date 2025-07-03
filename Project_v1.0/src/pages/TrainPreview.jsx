@@ -1,17 +1,45 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Box,
   Typography,
   Button,
   LinearProgress,
-  Paper
+  Paper,
+  AppBar,
+  Toolbar,
+  Avatar
 } from '@mui/material';
+import { useNavigate } from 'react-router-dom';
+import Logout from '../pages/Logout.jsx';
+import axios from 'axios';
 
-function TrainPreview() {
-  const [epoch, setEpoch] = useState(0); // Current epoch
-  const maxEpoch = 100; // Maximum epoch, can be adjusted as needed
+function TrainPreview({ token: propToken, setToken }) {
+  const navigate = useNavigate();
 
-  // Simulate training progress (can be replaced with actual request logic)
+  const [token] = useState(() => propToken || localStorage.getItem('token') || '');
+  const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
+
+  const [epoch, setEpoch] = useState(0);
+  const maxEpoch = 100;
+
+  // 拉取头像
+  useEffect(() => {
+    const fetchAvatar = async () => {
+      try {
+        const res = await axios.get('http://localhost:5005/api/profile', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const avatarUrl = res.data.avatarUrl || '';
+        setAvatar(avatarUrl);
+        localStorage.setItem('avatar', avatarUrl);
+      } catch (err) {
+        console.error("Failed to fetch avatar:", err);
+      }
+    };
+    if (token) fetchAvatar();
+  }, [token]);
+
+  // 模拟训练过程
   const handleStartTraining = () => {
     setEpoch(0);
     const interval = setInterval(() => {
@@ -22,83 +50,103 @@ function TrainPreview() {
         }
         return prev + 1;
       });
-    }, 100); // Increase one epoch every 100ms
+    }, 100);
   };
 
   return (
-    <Box sx={{ p: 4 }}>
-      {/* Title */}
-      {/* <Typography variant="h4" fontWeight="bold" gutterBottom>
-        Training Preview
-      </Typography> */}
-        <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-            <Typography variant="h4" fontWeight="bold" gutterBottom>
-                Training Preview
-            </Typography>
-        </Box>
-
-      {/* Image container area */}
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          gap: 4,
-          my: 4,
-        }}
-      >
-        {/* Single container component (LR, SR, HR) */}
-        {['LR', 'SR', 'HR'].map((label) => (
-          <Paper
-            key={label}
-            elevation={3}
+    <Box>
+      {/* 顶部导航栏 */}
+      <AppBar position="static" sx={{ bgcolor: '#333' }}>
+        <Toolbar>
+          <Button
+            onClick={() => navigate('/dashboard')}
             sx={{
-              // flex: 1,
-              width: 500,
-              height: 400,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 18,
+              color: 'white',
               fontWeight: 'bold',
-              color: 'gray',
+              textTransform: 'none',
+              fontSize: '1.2rem'
             }}
           >
-            {label}
-          </Paper>
-        ))}
-      </Box>
+            Dashboard
+          </Button>
+          <Box sx={{ flexGrow: 1 }} />
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Avatar
+              alt="User Avatar"
+              src={avatar || undefined}
+              sx={{
+                cursor: 'pointer',
+                bgcolor: avatar ? 'transparent' : '#eee'
+              }}
+              onClick={() => navigate('/profile')}
+            />
+            {token && <Logout token={token} setToken={setToken} />}
+          </Box>
+        </Toolbar>
+      </AppBar>
 
-      {/* Training progress display */}
-      <Box sx={{ mb: 2 }}>
-        <Typography variant="body1" gutterBottom>
-          Epoch Progress: {epoch} / {maxEpoch}
-        </Typography>
-        <LinearProgress
-          variant="determinate"
-          value={(epoch / maxEpoch) * 100}
-        />
-      </Box>
+      {/* 主体内容 */}
+      <Box sx={{ p: 4 }}>
+        {/* 标题 */}
+        <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+          <Typography variant="h4" fontWeight="bold" gutterBottom>
+            Training Preview
+          </Typography>
+        </Box>
 
-      {/* Start training button */}
-      {/* <Button
-        variant="contained"
-        color="primary"
-        onClick={handleStartTraining}
-      >
-        Training Start
-      </Button> */}
-      <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-        <Button variant="contained" color="primary" onClick={handleStartTraining}
-        sx={{
-            width: 200,
-            height: 56,
-            fontSize: '18px',
+        {/* 三个图像块区域 */}
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 4,
+            my: 4,
           }}
         >
-            Training Start
-        </Button>
-      </Box>
+          {['LR', 'SR', 'HR'].map((label) => (
+            <Paper
+              key={label}
+              elevation={3}
+              sx={{
+                width: 500,
+                height: 400,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 18,
+                fontWeight: 'bold',
+                color: 'gray',
+              }}
+            >
+              {label}
+            </Paper>
+          ))}
+        </Box>
 
+        {/* 进度条 */}
+        <Box sx={{ mb: 2 }}>
+          <Typography variant="body1" gutterBottom>
+            Epoch Progress: {epoch} / {maxEpoch}
+          </Typography>
+          <LinearProgress variant="determinate" value={(epoch / maxEpoch) * 100} />
+        </Box>
+
+        {/* 开始训练按钮 */}
+        <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={handleStartTraining}
+            sx={{
+              width: 200,
+              height: 56,
+              fontSize: '18px',
+            }}
+          >
+            Training Start
+          </Button>
+        </Box>
+      </Box>
     </Box>
   );
 }

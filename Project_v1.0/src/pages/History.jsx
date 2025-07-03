@@ -1,16 +1,40 @@
 import React, { useEffect, useState } from 'react';
 import {
   Container, Typography, Box, Button, List, ListItem,
-  ListItemText, Divider, CircularProgress
+  ListItemText, Divider, CircularProgress,
+  AppBar, Toolbar, Avatar
 } from '@mui/material';
+import Logout from '../pages/Logout.jsx';
+import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
 
-const History = () => {
+const History = ({ token: propToken, setToken }) => {
+  const navigate = useNavigate();
+  const [token] = useState(() => propToken || localStorage.getItem('token') || '');
+  const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
+
   const [historyData, setHistoryData] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // 模拟后端获取历史数据
+  // ✅ 拉取头像
   useEffect(() => {
-    // TODO: 替换为实际 fetch API
+    const fetchAvatar = async () => {
+      try {
+        const res = await axios.get('http://localhost:5005/api/profile', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const avatarUrl = res.data.avatarUrl || '';
+        setAvatar(avatarUrl);
+        localStorage.setItem('avatar', avatarUrl);
+      } catch (err) {
+        console.error("Failed to fetch avatar:", err);
+      }
+    };
+    if (token) fetchAvatar();
+  }, [token]);
+
+  // ✅ 模拟历史记录
+  useEffect(() => {
     setTimeout(() => {
       setHistoryData([
         {
@@ -38,48 +62,81 @@ const History = () => {
 
   const handleReuseModel = (modelId) => {
     alert(`You selected to reuse model: ${modelId}`);
-    // TODO: 将该 modelId 发送给后端 / 设置状态进入下一步
+    // TODO: 实际复用模型逻辑
   };
 
   return (
-    <Container maxWidth="md" sx={{ mt: 6 }}>
-      <Typography variant="h4" align="center" gutterBottom>
-        Training History
-      </Typography>
+    <Box>
+      {/* 顶部导航栏 */}
+      <AppBar position="static" sx={{ bgcolor: '#333' }}>
+        <Toolbar>
+          <Button
+            onClick={() => navigate('/dashboard')}
+            sx={{
+              color: 'white',
+              fontWeight: 'bold',
+              textTransform: 'none',
+              fontSize: '1.2rem'
+            }}
+          >
+            Dashboard
+          </Button>
+          <Box sx={{ flexGrow: 1 }} />
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Avatar
+              alt="User Avatar"
+              src={avatar || undefined}
+              sx={{
+                cursor: 'pointer',
+                bgcolor: avatar ? 'transparent' : '#eee'
+              }}
+              onClick={() => navigate('/profile')}
+            />
+            {token && <Logout token={token} setToken={setToken} />}
+          </Box>
+        </Toolbar>
+      </AppBar>
 
-      {loading ? (
-        <Box display="flex" justifyContent="center" mt={4}>
-          <CircularProgress />
-        </Box>
-      ) : historyData.length === 0 ? (
-        <Typography align="center" mt={4}>No training history found.</Typography>
-      ) : (
-        <List>
-          {historyData.map((item, index) => (
-            <React.Fragment key={item.id}>
-              <ListItem alignItems="flex-start" sx={{ flexDirection: 'column', alignItems: 'stretch' }}>
-                <ListItemText
-                  primary={`[${item.status}] ${item.timestamp}`}
-                  secondary={item.description}
-                />
-                {item.status === 'Completed' && (
-                  <Box display="flex" justifyContent="flex-end" mt={1}>
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      onClick={() => handleReuseModel(item.id)}
-                    >
-                      Use this model
-                    </Button>
-                  </Box>
-                )}
-              </ListItem>
-              {index < historyData.length - 1 && <Divider />}
-            </React.Fragment>
-          ))}
-        </List>
-      )}
-    </Container>
+      {/* 页面内容 */}
+      <Container maxWidth="md" sx={{ mt: 6 }}>
+        <Typography variant="h4" align="center" gutterBottom>
+          Training History
+        </Typography>
+
+        {loading ? (
+          <Box display="flex" justifyContent="center" mt={4}>
+            <CircularProgress />
+          </Box>
+        ) : historyData.length === 0 ? (
+          <Typography align="center" mt={4}>No training history found.</Typography>
+        ) : (
+          <List>
+            {historyData.map((item, index) => (
+              <React.Fragment key={item.id}>
+                <ListItem alignItems="flex-start" sx={{ flexDirection: 'column', alignItems: 'stretch' }}>
+                  <ListItemText
+                    primary={`[${item.status}] ${item.timestamp}`}
+                    secondary={item.description}
+                  />
+                  {item.status === 'Completed' && (
+                    <Box display="flex" justifyContent="flex-end" mt={1}>
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        onClick={() => handleReuseModel(item.id)}
+                      >
+                        Use this model
+                      </Button>
+                    </Box>
+                  )}
+                </ListItem>
+                {index < historyData.length - 1 && <Divider />}
+              </React.Fragment>
+            ))}
+          </List>
+        )}
+      </Container>
+    </Box>
   );
 };
 
