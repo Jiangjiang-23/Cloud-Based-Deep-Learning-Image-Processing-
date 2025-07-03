@@ -162,6 +162,31 @@ function InferParameter({ token: propToken, setToken }) {
           >
             Start Infer
           </Button>
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={() => navigate('/TrainAndInfer')}
+            sx={{
+              width: 200,
+              height: 56,
+              fontSize: '18px',
+              fontWeight: 'bold',
+            }}
+          >
+            Back
+          </Button>
+          <Button variant="contained"
+            color="primary"
+            size="large"
+            sx={{
+              width: 220,
+              height: 56,
+              fontSize: '18px',
+              fontWeight: 'bold',
+            }} onClick={() => navigate('/output')}>
+            Continue
+          </Button>
+
         </Box>
       </Box>
     </Box>

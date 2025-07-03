@@ -145,6 +145,18 @@ function TrainPreview({ token: propToken, setToken }) {
           >
             Training Start
           </Button>
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={() => navigate('/TrainAndInfer')}
+            sx={{
+              width: 200,
+              height: 56,
+              fontSize: '18px',
+            }}
+          >
+            Back
+          </Button>
         </Box>
       </Box>
     </Box>
