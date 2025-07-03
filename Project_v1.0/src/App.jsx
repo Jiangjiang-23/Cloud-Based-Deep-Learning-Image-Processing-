@@ -9,6 +9,8 @@ import InferParameter from './pages/InferParameter.jsx';
 import History from './pages/History.jsx';
 import StartTask from './pages/StartTask.jsx';
 import Profile from './pages/Profile.jsx'; // 你刚刚写的页面
+import Preview from './pages/Preview.jsx';
+import Preprocess from './pages/Preprocess.jsx';
 
 // import EditPresentation from './pages/editPresentation.jsx'; // go to the edit presentation page
 // import PresentationPreview from './pages/presentationPreview.jsx';// go to the presentation page
@@ -50,7 +52,9 @@ function App() {
         <Route path="/history" element={<History />} />
         <Route path="/start" element={<StartTask />} />
         <Route path="/profile" element={<Profile token={token} setToken={setToken} />} />
-    
+        <Route path="/preview" element={<Preview token={token} setToken={setToken} />} />
+        <Route path="/preprocess" element={<Preprocess token={token} setToken={setToken} />} />
+
         {/* For the url */}
         {/* <Route 
           path="/presentation/:id/slide/:slideNumber" 
