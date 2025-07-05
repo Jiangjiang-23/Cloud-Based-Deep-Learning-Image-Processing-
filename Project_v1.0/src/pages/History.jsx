@@ -16,7 +16,7 @@ const History = ({ token: propToken, setToken }) => {
   const [historyData, setHistoryData] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // ✅ 拉取头像
+  // ✅ 拉取 avatar
   useEffect(() => {
     const fetchAvatar = async () => {
       try {
@@ -33,7 +33,7 @@ const History = ({ token: propToken, setToken }) => {
     if (token) fetchAvatar();
   }, [token]);
 
-  // ✅ 模拟历史记录
+  // 模拟后端获取历史数据
   useEffect(() => {
     setTimeout(() => {
       setHistoryData([
@@ -62,7 +62,7 @@ const History = ({ token: propToken, setToken }) => {
 
   const handleReuseModel = (modelId) => {
     alert(`You selected to reuse model: ${modelId}`);
-    // TODO: 实际复用模型逻辑
+    // TODO: 后续逻辑
   };
 
   return (
@@ -70,18 +70,20 @@ const History = ({ token: propToken, setToken }) => {
       {/* 顶部导航栏 */}
       <AppBar position="static" sx={{ bgcolor: '#333' }}>
         <Toolbar>
-          <Button
+          <Box
+            sx={{ flexGrow: 1, cursor: 'pointer' }}
             onClick={() => navigate('/dashboard')}
-            sx={{
-              color: 'white',
-              fontWeight: 'bold',
-              textTransform: 'none',
-              fontSize: '1.2rem'
+            role="button"
+            tabIndex={0}
+            onKeyPress={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') navigate('/dashboard');
             }}
           >
-            Dashboard
-          </Button>
-          <Box sx={{ flexGrow: 1 }} />
+            <Typography variant="h6" sx={{ fontWeight: 'bold', userSelect: 'none' }}>
+              Dashboard
+            </Typography>
+          </Box>
+
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Avatar
               alt="User Avatar"
@@ -97,7 +99,7 @@ const History = ({ token: propToken, setToken }) => {
         </Toolbar>
       </AppBar>
 
-      {/* 页面内容 */}
+      {/* 内容区域 */}
       <Container maxWidth="md" sx={{ mt: 6 }}>
         <Typography variant="h4" align="center" gutterBottom>
           Training History
