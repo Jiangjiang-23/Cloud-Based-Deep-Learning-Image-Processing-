@@ -1,29 +1,24 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { Box, TextField, Button, Typography } from '@mui/material'; // Removed Link
+import { Box, TextField, Button, Typography } from '@mui/material';
 
 // Login component for user authentication
-function Login({ setTokenFn }) { // Removed token from props
-  // State for email, password, and error messages
+export default function Login({ setTokenFn }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState({ email: '', password: '', login: '' });
   const navigate = useNavigate();
 
-  // Function to validate email format
   const validateEmail = (email) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(email);
   };
 
-  // Handle login when user submits the form
   const handleLogin = () => {
     let hasError = false;
-    // Reset error messages
     setError({ email: '', password: '', login: '' });
 
-    // Validation checks for email and password fields
     if (!email.trim()) {
       setError((prev) => ({ ...prev, email: 'Email is required' }));
       hasError = true;
@@ -37,29 +32,21 @@ function Login({ setTokenFn }) { // Removed token from props
       hasError = true;
     }
 
-    // If there are errors, stop the login process
     if (hasError) return;
 
-    // Make POST request to log in the user
     axios
-      .post('http://localhost:5005/api/login', {
-        email,
-        password,
-      })
-      .then((response) => { // Changed to arrow function
-        // Store the received token and navigate to dashboard if login is successful
+      .post('http://localhost:5005/api/login', { email, password })
+      .then((response) => {
         const newToken = response.data.token;
         if (newToken) {
           localStorage.setItem('token', newToken);
           setTokenFn(newToken);
           navigate('/dashboard');
         } else {
-          // If no token is received, display login error
           setError((prev) => ({ ...prev, login: 'Login failed. No token received.' }));
         }
       })
-      .catch((error) => { // Changed to arrow function
-        // Display error from server response
+      .catch((error) => {
         console.log(error);
         setError((prev) => ({
           ...prev,
@@ -68,7 +55,6 @@ function Login({ setTokenFn }) { // Removed token from props
       });
   };
 
-  // Render the login form
   return (
     <Box
       sx={{
@@ -84,12 +70,10 @@ function Login({ setTokenFn }) { // Removed token from props
         boxShadow: 3,
       }}
     >
-      {/* Title */}
       <Typography variant="h4" gutterBottom>
         Sign In
       </Typography>
 
-      {/* Email input field */}
       <TextField
         label="Email"
         variant="outlined"
@@ -101,7 +85,6 @@ function Login({ setTokenFn }) { // Removed token from props
         onChange={(e) => setEmail(e.target.value)}
       />
 
-      {/* Password input field */}
       <TextField
         label="Password"
         type="password"
@@ -114,14 +97,20 @@ function Login({ setTokenFn }) { // Removed token from props
         onChange={(e) => setPassword(e.target.value)}
       />
 
-      {/* Display login error if any */}
+      <Button
+        size="small"
+        sx={{ alignSelf: 'flex-start', mt: 1 }}
+        onClick={() => navigate('/ForgetPassword')}
+      >
+        Forget Password
+      </Button>
+
       {error.login && (
         <Typography color="error" sx={{ mt: 1 }}>
           {error.login}
         </Typography>
       )}
 
-      {/* Login button */}
       <Button
         variant="contained"
         color="primary"
@@ -132,7 +121,6 @@ function Login({ setTokenFn }) { // Removed token from props
         Next
       </Button>
 
-      {/* Divider with "Or" text */}
       <Box
         sx={{
           display: 'flex',
@@ -148,16 +136,9 @@ function Login({ setTokenFn }) { // Removed token from props
         <Box sx={{ flexGrow: 1, height: 1, bgcolor: 'grey.400' }} />
       </Box>
 
-      {/* Link to registration page */}
-      <Button
-        variant="outlined"
-        fullWidth
-        onClick={() => navigate('/register')}
-      >
+      <Button variant="outlined" fullWidth onClick={() => navigate('/register')}>
         Create Account
       </Button>
     </Box>
   );
 }
-
-export default Login;
