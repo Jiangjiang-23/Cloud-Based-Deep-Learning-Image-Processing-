@@ -7,17 +7,26 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Logout from '../pages/Logout.jsx';
 
-const StartTask = ({ token: propToken, setToken }) => {
+const StartTask = ({ token: propToken /* , setToken */ }) => {
   const navigate = useNavigate();
-  const [token] = useState(() => propToken || localStorage.getItem('token') || '');
+
+  // 与 History 完全一致，组件内部 tokenState（不直接用父 setToken）
+  const [tokenState, setTokenState] = useState(() => propToken || localStorage.getItem('token') || '');
   const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
+
+  // 登出后自动跳转
+  useEffect(() => {
+    if (!tokenState) {
+      navigate('/login');
+    }
+  }, [tokenState, navigate]);
 
   // 拉取头像
   useEffect(() => {
     const fetchAvatar = async () => {
       try {
         const res = await axios.get('http://localhost:5005/api/profile', {
-          headers: { Authorization: `Bearer ${token}` }
+          headers: { Authorization: `Bearer ${tokenState}` }
         });
         const avatarUrl = res.data.avatarUrl || '';
         setAvatar(avatarUrl);
@@ -26,15 +35,13 @@ const StartTask = ({ token: propToken, setToken }) => {
         console.error("Failed to fetch avatar:", err);
       }
     };
-    if (token) fetchAvatar();
-  }, [token]);
+    if (tokenState) fetchAvatar();
+  }, [tokenState]);
 
   const [lrFiles, setLrFiles] = useState(null);
   const [hrFiles, setHrFiles] = useState(null);
-
   const [lrProgress, setLrProgress] = useState(0);
   const [hrProgress, setHrProgress] = useState(0);
-
   const [lrFolderName, setLrFolderName] = useState('');
   const [hrFolderName, setHrFolderName] = useState('');
 
@@ -47,35 +54,24 @@ const StartTask = ({ token: propToken, setToken }) => {
 
   const uploadAllFiles = async (lrFiles, hrFiles) => {
     const formData = new FormData();
-    if (lrFiles) {
-      for (let file of lrFiles) {
-        formData.append('lr', file);
-      }
-    }
-    if (hrFiles) {
-      for (let file of hrFiles) {
-        formData.append('hr', file);
-      }
-    }
+    if (lrFiles) for (let file of lrFiles) formData.append('lr', file);
+    if (hrFiles) for (let file of hrFiles) formData.append('hr', file);
 
     try {
       await axios.post('http://localhost:5005/api/upload', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${tokenState}`
         },
         onUploadProgress: (event) => {
           const percent = Math.round((event.loaded * 100) / event.total);
-          // 同时更新 LR 和 HR 进度条（简单起见）
           setLrProgress(percent);
           setHrProgress(percent);
         }
       });
       alert('Upload successful!');
-      // 上传成功后跳转预览页
       navigate('/preview', { state: { lrFolderName, hrFolderName } });
-    } catch (err) {
-      console.error('Upload failed:', err);
+    } catch {
       alert('Upload failed.');
       setLrProgress(0);
       setHrProgress(0);
@@ -85,32 +81,26 @@ const StartTask = ({ token: propToken, setToken }) => {
   const handleLrChange = (e) => {
     const files = e.target.files;
     setLrFiles(files);
-    const folderName = extractFolderName(files);
-    setLrFolderName(folderName);
+    setLrFolderName(extractFolderName(files));
     setLrProgress(0);
   };
-
   const handleHrChange = (e) => {
     const files = e.target.files;
     setHrFiles(files);
-    const folderName = extractFolderName(files);
-    setHrFolderName(folderName);
+    setHrFolderName(extractFolderName(files));
     setHrProgress(0);
   };
-
   const handleStartUpload = async () => {
     if (!lrFiles || !hrFiles) {
       alert('Please select both LR and HR folders before uploading.');
       return;
     }
-    setLrProgress(0);
-    setHrProgress(0);
+    setLrProgress(0); setHrProgress(0);
     await uploadAllFiles(lrFiles, hrFiles);
   };
 
   return (
     <Box>
-      {/* 顶部导航栏 */}
       <AppBar position="static" sx={{ bgcolor: '#333' }}>
         <Toolbar>
           <Box
@@ -118,7 +108,7 @@ const StartTask = ({ token: propToken, setToken }) => {
             onClick={() => navigate('/dashboard')}
             role="button"
             tabIndex={0}
-            onKeyPress={(e) => {
+            onKeyPress={e => {
               if (e.key === 'Enter' || e.key === ' ') navigate('/dashboard');
             }}
           >
@@ -126,7 +116,6 @@ const StartTask = ({ token: propToken, setToken }) => {
               Dashboard
             </Typography>
           </Box>
-
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Avatar
               alt="User Avatar"
@@ -137,19 +126,17 @@ const StartTask = ({ token: propToken, setToken }) => {
               }}
               onClick={() => navigate('/profile')}
             />
-            {token && <Logout token={token} setToken={setToken} />}
+            {/* 完全等同 History：内部 tokenState 控制，Logout 用 setTokenState */}
+            {tokenState && <Logout token={tokenState} setToken={setTokenState} />}
           </Box>
         </Toolbar>
       </AppBar>
 
-      {/* 主体内容 */}
       <Container maxWidth="xl" sx={{ mt: 8 }}>
         <Typography variant="h3" align="center" gutterBottom>
           Upload TIFF Folders
         </Typography>
-
         <Grid container spacing={6} justifyContent="center" alignItems="stretch" sx={{ mt: 6 }}>
-          {/* LR Block */}
           <Grid item xs={12} md={5}>
             <Paper elevation={8} sx={{ p: 5, minHeight: 300, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <Box>
@@ -175,8 +162,6 @@ const StartTask = ({ token: propToken, setToken }) => {
               </Box>
             </Paper>
           </Grid>
-
-          {/* HR Block */}
           <Grid item xs={12} md={5}>
             <Paper elevation={8} sx={{ p: 5, minHeight: 300, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <Box>
@@ -203,8 +188,6 @@ const StartTask = ({ token: propToken, setToken }) => {
             </Paper>
           </Grid>
         </Grid>
-
-        {/* 上传按钮 */}
         <Box display="flex" justifyContent="center" mt={8}>
           <Button
             variant="contained"
