@@ -10,7 +10,9 @@ import axios from 'axios';
 
 const History = ({ token: propToken, setToken }) => {
   const navigate = useNavigate();
-  const [token] = useState(() => propToken || localStorage.getItem('token') || '');
+
+  // ✅ 改为完整的 token 状态对（可更新）
+  const [tokenState, setTokenState] = useState(() => propToken || localStorage.getItem('token') || '');
   const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
 
   const [historyData, setHistoryData] = useState([]);
@@ -21,7 +23,7 @@ const History = ({ token: propToken, setToken }) => {
     const fetchAvatar = async () => {
       try {
         const res = await axios.get('http://localhost:5005/api/profile', {
-          headers: { Authorization: `Bearer ${token}` }
+          headers: { Authorization: `Bearer ${tokenState}` }
         });
         const avatarUrl = res.data.avatarUrl || '';
         setAvatar(avatarUrl);
@@ -30,8 +32,8 @@ const History = ({ token: propToken, setToken }) => {
         console.error("Failed to fetch avatar:", err);
       }
     };
-    if (token) fetchAvatar();
-  }, [token]);
+    if (tokenState) fetchAvatar();
+  }, [tokenState]);
 
   // 模拟后端获取历史数据
   useEffect(() => {
@@ -94,7 +96,8 @@ const History = ({ token: propToken, setToken }) => {
               }}
               onClick={() => navigate('/profile')}
             />
-            {token && <Logout token={token} setToken={setToken} />}
+            {/* ✅ 修复：传入可更新的 token 和 setToken */}
+            {tokenState && <Logout token={tokenState} setToken={setTokenState} />}
           </Box>
         </Toolbar>
       </AppBar>
