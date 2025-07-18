@@ -13,8 +13,9 @@ const Preprocess = ({ token: propToken, setToken }) => {
   const [token] = useState(() => propToken || localStorage.getItem('token') || '');
   const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
 
-  // 选项状态
   const [option, setOption] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (token) {
@@ -32,6 +33,23 @@ const Preprocess = ({ token: propToken, setToken }) => {
 
   const handleOptionChange = (e) => {
     setOption(e.target.value);
+  };
+
+  // ✅ 点击 Continue 时先调用 /run_preprocess，再跳转
+  const handleContinue = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      await axios.post('http://localhost:5005/api/run_preprocess', {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      navigate('/TrainAndInfer');
+    } catch (err) {
+      const msg = err.response?.data?.error || 'Preprocess failed.';
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -96,10 +114,17 @@ const Preprocess = ({ token: propToken, setToken }) => {
 
         {/* 继续按钮 */}
         <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
-          <Button variant="contained" onClick={() => navigate('/TrainAndInfer')}>
-            Continue
+          <Button variant="contained" onClick={handleContinue} disabled={loading}>
+            {loading ? 'Processing...' : 'Continue'}
           </Button>
         </Box>
+
+        {/* 错误提示 */}
+        {error && (
+          <Typography color="error" align="center" sx={{ mt: 2 }}>
+            {error}
+          </Typography>
+        )}
       </Container>
     </Box>
   );
