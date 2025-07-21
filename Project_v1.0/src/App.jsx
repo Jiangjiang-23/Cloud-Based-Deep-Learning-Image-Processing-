@@ -1,18 +1,52 @@
+// import { useState } from 'react'
+// import reactLogo from './assets/react.svg'
+// import viteLogo from '/vite.svg'
+// import './App.css'
+
+// function App() {
+//   const [count, setCount] = useState(0)
+
+//   return (
+//     <>
+//       <div>
+//         <a href="https://vite.dev" target="_blank">
+//           <img src={viteLogo} className="logo" alt="Vite logo" />
+//         </a>
+//         <a href="https://react.dev" target="_blank">
+//           <img src={reactLogo} className="logo react" alt="React logo" />
+//         </a>
+//       </div>
+//       <h1>Vite + React</h1>
+//       <div className="card">
+//         <button onClick={() => setCount((count) => count + 1)}>
+//           count is {count}
+//         </button>
+//         <p>
+//           Edit <code>src/App.jsx</code> and save to test HMR
+//         </p>
+//       </div>
+//       <p className="read-the-docs">
+//         Click on the Vite and React logos to learn more
+//       </p>
+//     </>
+//   )
+// }
+
+// export default App
+
+
 import { useState, useEffect } from 'react';
 import { Navigate, Routes, Route, BrowserRouter, useParams } from "react-router-dom";
 import Register from "./pages/Register.jsx";
 import Login from "./pages/Login.jsx";
 import Dashboard from './pages/Dashboard.jsx';
+
 import TrainAndInfer from './pages/TrainAndInfer.jsx';
 import TrainPreview from './pages/TrainPreview.jsx';
 import InferParameter from './pages/InferParameter.jsx';
 import History from './pages/History.jsx';
 import StartTask from './pages/StartTask.jsx';
-import Profile from './pages/Profile.jsx'; // 你刚刚写的页面
-import Preview from './pages/Preview.jsx';
-import Preprocess from './pages/Preprocess.jsx';
-import Output from './pages/Ouput.jsx';
-import ForgetPassword from './pages/ForgetPassword.jsx';
+import AdminDashboard from './pages/AdminDashboard.jsx';
 
 // import EditPresentation from './pages/editPresentation.jsx'; // go to the edit presentation page
 // import PresentationPreview from './pages/presentationPreview.jsx';// go to the presentation page
@@ -48,17 +82,17 @@ function App() {
         <Route path="/dashboard" element={<Dashboard token={token} setToken={setToken} />} /> 
         <Route path="/register" element={<Register token={token} setTokenFn={setToken} />} />
         <Route path="/login" element={<Login token={token} setTokenFn={setToken} />} />
+
         <Route path="/TrainAndInfer" element={<TrainAndInfer />} />
         <Route path="/TrainPreview" element={<TrainPreview />} /> 
         <Route path="/InferParameter" element={<InferParameter />} />
         <Route path="/history" element={<History />} />
         <Route path="/start" element={<StartTask />} />
-        <Route path="/profile" element={<Profile token={token} setToken={setToken} />} />
-        <Route path="/preview" element={<Preview token={token} setToken={setToken} />} />
-        <Route path="/preprocess" element={<Preprocess token={token} setToken={setToken} />} />
-        <Route path="/output" element={<Output token={token} setToken={setToken} />} />
-        <Route path="/ForgetPassword" element={<ForgetPassword />} />
 
+        <Route path="/admin/*" element={<AdminDashboard />} />
+
+        
+      
         {/* For the url */}
         {/* <Route 
           path="/presentation/:id/slide/:slideNumber" 
