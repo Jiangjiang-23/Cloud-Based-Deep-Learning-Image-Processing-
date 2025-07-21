@@ -797,7 +797,6 @@
 
 
 
-
 // import React, { useState } from "react";
 // import {
 //   AppBar,
@@ -1097,6 +1096,357 @@
 
 
 
+
+// import React, { useState } from "react";
+// import {
+//   AppBar,
+//   Toolbar,
+//   Typography,
+//   Tabs,
+//   Tab,
+//   Box,
+//   IconButton,
+//   Button,
+//   Stack,
+//   Paper,
+//   Table,
+//   TableBody,
+//   TableCell,
+//   TableContainer,
+//   TableHead,
+//   TableRow,
+//   TextField,
+//   Checkbox,
+//   Dialog,
+//   DialogTitle,
+//   DialogContent,
+//   DialogContentText,
+//   DialogActions,
+//   Alert,
+//   Select,
+//   MenuItem,
+//   FormControl,
+//   InputLabel,
+// } from "@mui/material";
+// import { Edit as EditIcon, Delete as DeleteIcon } from "@mui/icons-material";
+// import { Routes, Route, useNavigate, Navigate, useLocation } from "react-router-dom";
+// import { v4 as uuid } from "uuid";
+
+// /*************************************************************************
+//  * Demo seed data                                                        *
+//  *************************************************************************/
+// const SEED_USERS = [
+//   { id: uuid(), username: "zpy9", email: "2@2.com", password: "hunter2", organization: "USYD" },
+//   { id: uuid(), username: "stephen", email: "3@3.com", password: "p@ssw0rd", organization: "UNSW" },
+// ];
+// const SEED_LOGS = [];
+
+// /*************************************************************************
+//  * AdminDashboard                                                        *
+//  *************************************************************************/
+// const AdminDashboard = () => {
+//   const navigate = useNavigate();
+//   const location = useLocation();
+
+//   const pathToTab = { "/admin/home": 0, "/admin/user": 1, "/admin/history": 2 };
+//   const currentTab = pathToTab[location.pathname] ?? 0;
+
+//   const handleTabChange = (_e, v) => {
+//     const dest = Object.keys(pathToTab)[v];
+//     navigate(dest);
+//   };
+
+//   return (
+//     <Box sx={{ minHeight: "100vh", bgcolor: "#fafafa" }}>
+//       <AppBar position="static" color="default" elevation={1}>
+//         <Toolbar>
+//           <Typography variant="h6" fontWeight="bold" sx={{ mr: 4 }}>
+//             Admin Dashboard
+//           </Typography>
+//           <Tabs value={currentTab} onChange={handleTabChange} indicatorColor="primary" textColor="primary">
+//             <Tab label="Home" />
+//             <Tab label="User" />
+//             <Tab label="History Log" />
+//           </Tabs>
+//         </Toolbar>
+//       </AppBar>
+
+//       <Routes>
+//         <Route index element={<Navigate to="home" replace />} />
+//         <Route path="home" element={<HomePage />} />
+//         <Route path="user/*" element={<UserPage />} />
+//         <Route path="history/*" element={<HistoryLogPage />} />
+//       </Routes>
+//     </Box>
+//   );
+// };
+
+// /*************************************************************************
+//  * Home                                                                  *
+//  *************************************************************************/
+// const HomePage = () => (
+//   <Stack alignItems="center" justifyContent="center" sx={{ mt: 10 }}>
+//     <Typography variant="h4">Welcome, Admin 👋</Typography>
+//   </Stack>
+// );
+
+// /*************************************************************************
+//  * User Management                                                       *
+//  *************************************************************************/
+// const UserPage = () => {
+//   /* tabs inside */
+//   const [panel, setPanel] = useState("list");
+//   const [users, setUsers] = useState(SEED_USERS);
+//   const [selectedIds, setSelectedIds] = useState([]);
+//   const [search, setSearch] = useState("");
+//   const [confirmOpen, setConfirmOpen] = useState(false);
+//   const emptyForm = { id: null, username: "", email: "", password: "", organization: "" };
+//   const [form, setForm] = useState(emptyForm);
+//   const [error, setError] = useState("");
+
+//   /* helpers */
+//   const filtered = users.filter((u) =>
+//     [u.username, u.email, u.organization].some((f) => f.toLowerCase().includes(search.toLowerCase()))
+//   );
+
+//   const toggleId = (id) =>
+//     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+//   /* CRUD */
+//   const handleSave = () => {
+//     if (!form.username || !form.email) return setError("Username and Email are required");
+//     if (panel === "create") {
+//       setUsers([...users, { ...form, id: uuid() }]);
+//     } else {
+//       setUsers(users.map((u) => (u.id === form.id ? form : u)));
+//     }
+//     setForm(emptyForm);
+//     setPanel("list");
+//     setError("");
+//   };
+
+//   const handleDelete = () => {
+//     setUsers(users.filter((u) => !selectedIds.includes(u.id)));
+//     setSelectedIds([]);
+//     setConfirmOpen(false);
+//   };
+
+//   /* renders */
+//   const ListView = () => (
+//     <Box sx={{ mt: 2 }}>
+//       <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2 }}>
+//         <Button variant="contained" onClick={() => setPanel("create")}>Create</Button>
+//         {selectedIds.length > 0 && (
+//           <Button color="error" onClick={() => setConfirmOpen(true)}>
+//             Delete selected ({selectedIds.length})
+//           </Button>
+//         )}
+//         <TextField size="small" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} sx={{ ml: "auto", width: 250 }} />
+//       </Stack>
+
+//       <TableContainer component={Paper} variant="outlined">
+//         <Table size="small">
+//           <TableHead>
+//             <TableRow>
+//               <TableCell padding="checkbox">
+//                 <Checkbox
+//                   indeterminate={selectedIds.length>0 && selectedIds.length<users.length}
+//                   checked={users.length>0 && selectedIds.length===users.length}
+//                   onChange={(_e,checked)=>setSelectedIds(checked?users.map(u=>u.id):[])}
+//                 />
+//               </TableCell>
+//               <TableCell></TableCell>
+//               <TableCell>Username</TableCell>
+//               <TableCell>Email</TableCell>
+//               <TableCell>Password</TableCell>
+//               <TableCell>Organization</TableCell>
+//             </TableRow>
+//           </TableHead>
+//           <TableBody>
+//             {filtered.length===0 && (
+//               <TableRow><TableCell colSpan={6} align="center">There are no items in the table.</TableCell></TableRow>
+//             )}
+//             {filtered.map((u)=>(
+//               <TableRow key={u.id} hover>
+//                 <TableCell padding="checkbox">
+//                   <Checkbox checked={selectedIds.includes(u.id)} onChange={()=>toggleId(u.id)} />
+//                 </TableCell>
+//                 <TableCell>
+//                   <IconButton size="small" onClick={()=>{setForm(u);setPanel("edit")}}><EditIcon fontSize="inherit"/></IconButton>
+//                   <IconButton size="small" onClick={()=>{setSelectedIds([u.id]);setConfirmOpen(true);}}><DeleteIcon fontSize="inherit"/></IconButton>
+//                 </TableCell>
+//                 <TableCell>{u.username}</TableCell>
+//                 <TableCell>{u.email}</TableCell>
+//                 <TableCell>{"•".repeat(u.password.length)}</TableCell>
+//                 <TableCell>{u.organization}</TableCell>
+//               </TableRow>
+//             ))}
+//           </TableBody>
+//         </Table>
+//       </TableContainer>
+
+//       <Dialog open={confirmOpen} onClose={()=>setConfirmOpen(false)}>
+//         <DialogTitle>Delete Users</DialogTitle>
+//         <DialogContent><DialogContentText>Are you sure you want to delete selected records?</DialogContentText></DialogContent>
+//         <DialogActions>
+//           <Button onClick={()=>setConfirmOpen(false)}>Cancel</Button>
+//           <Button color="error" onClick={handleDelete}>OK</Button>
+//         </DialogActions>
+//       </Dialog>
+//     </Box>
+//   );
+
+//   const FormView = () => (
+//     <Box sx={{ maxWidth: 520, mt: 2 }}>
+//       {error && <Alert severity="error" sx={{ mb:2 }}>{error}</Alert>}
+//       <Stack spacing={3}>
+//         <TextField label="Username" value={form.username} onChange={(e)=>setForm({...form,username:e.target.value})} required />
+//         <TextField label="Email" value={form.email} onChange={(e)=>setForm({...form,email:e.target.value})} required />
+//         <TextField label="Password" type="password" value={form.password} onChange={(e)=>setForm({...form,password:e.target.value})} />
+//         <TextField label="Organization" value={form.organization} onChange={(e)=>setForm({...form,organization:e.target.value})} />
+//         <Stack direction="row" spacing={2}>
+//           <Button variant="contained" onClick={handleSave}>Save</Button>
+//           <Button onClick={()=>{setForm(emptyForm);setPanel("list");}}>Cancel</Button>
+//         </Stack>
+//       </Stack>
+//     </Box>
+//   );
+
+//   return (
+//     <Box sx={{ p:3 }}>
+//       <Tabs value={panel} onChange={(_e,v)=>setPanel(v)} indicatorColor="primary" textColor="primary">
+//         <Tab value="list" label="List"/>
+//         <Tab value="create" label="Create"/>
+//         {panel==="edit" && <Tab value="edit" label="Edit" />}
+//       </Tabs>
+//       {panel==="list" && <ListView/>}
+//       {panel!=="list" && <FormView/>}
+//     </Box>
+//   );
+// };
+
+// /*************************************************************************
+//  * History Log                                                           *
+//  *************************************************************************/
+// const HistoryLogPage = () => {
+//   const [panel, setPanel] = useState("list");
+//   const [logs, setLogs] = useState(SEED_LOGS);
+//   const [search, setSearch] = useState("");
+//   const [selectedIds, setSelectedIds] = useState([]);
+//   const [confirmOpen, setConfirmOpen] = useState(false);
+//   const emptyForm = { id: null, name: "", user: "", text: "", test: false };
+//   const [form, setForm] = useState(emptyForm);
+//   const [error, setError] = useState("");
+
+//   /* helpers */
+//   const filtered = logs.filter((l)=>
+//     [l.name, l.user, l.text].some((f)=>f.toLowerCase().includes(search.toLowerCase()))
+//   );
+
+//   const toggleId = (id)=>setSelectedIds(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id]);
+
+//   const handleSave = ()=>{
+//     if(!form.name) return setError("Name is required");
+//     if(panel==="create") setLogs([...logs,{...form,id:uuid()}]);
+//     else setLogs(logs.map(l=>l.id===form.id?form:l));
+//     setForm(emptyForm);
+//     setPanel("list");
+//     setError("");
+//   };
+//   const handleDelete=()=>{setLogs(logs.filter(l=>!selectedIds.includes(l.id)));setSelectedIds([]);setConfirmOpen(false);} ;
+
+//   /* views */
+//   const ListView = () => (
+//     <Box sx={{ mt:2 }}>
+//       <Stack direction="row" spacing={2} alignItems="center" sx={{ mb:2 }}>
+//         <Button variant="contained" onClick={()=>setPanel("create")}>Create</Button>
+//         {selectedIds.length>0 && <Button color="error" onClick={()=>setConfirmOpen(true)}>Delete selected ({selectedIds.length})</Button>}
+//         <TextField size="small" placeholder="Search" value={search} onChange={(e)=>setSearch(e.target.value)} sx={{ ml:"auto", width:250 }}/>
+//       </Stack>
+//       <TableContainer component={Paper} variant="outlined">
+//         <Table size="small">
+//           <TableHead>
+//             <TableRow>
+//               <TableCell padding="checkbox">
+//                 <Checkbox indeterminate={selectedIds.length>0&&selectedIds.length<logs.length} checked={logs.length>0&&selectedIds.length===logs.length} onChange={(_e,ch)=>setSelectedIds(ch?logs.map(l=>l.id):[])} />
+//               </TableCell>
+//               <TableCell></TableCell>
+//               <TableCell>Name</TableCell>
+//               <TableCell>User Name</TableCell>
+//               <TableCell>Text</TableCell>
+//             </TableRow>
+//           </TableHead>
+//           <TableBody>
+//             {filtered.length===0 && <TableRow><TableCell colSpan={5} align="center">There are no items in the table.</TableCell></TableRow>}
+//             {filtered.map((l)=>(
+//               <TableRow key={l.id} hover>
+//                 <TableCell padding="checkbox"><Checkbox checked={selectedIds.includes(l.id)} onChange={()=>toggleId(l.id)}/></TableCell>
+//                 <TableCell>
+//                   <IconButton size="small" onClick={()=>{setForm(l);setPanel("edit");}}><EditIcon fontSize="inherit"/></IconButton>
+//                   <IconButton size="small" onClick={()=>{setSelectedIds([l.id]);setConfirmOpen(true);}}><DeleteIcon fontSize="inherit"/></IconButton>
+//                 </TableCell>
+//                 <TableCell>{l.name}</TableCell>
+//                 <TableCell>{l.user}</TableCell>
+//                 <TableCell>{l.text}</TableCell>
+//               </TableRow>
+//             ))}
+//           </TableBody>
+//         </Table>
+//       </TableContainer>
+
+//       <Dialog open={confirmOpen} onClose={()=>setConfirmOpen(false)}>
+//         <DialogTitle>Delete Logs</DialogTitle>
+//         <DialogContent><DialogContentText>Are you sure you want to delete selected records?</DialogContentText></DialogContent>
+//         <DialogActions>
+//           <Button onClick={()=>setConfirmOpen(false)}>Cancel</Button>
+//           <Button color="error" onClick={handleDelete}>OK</Button>
+//         </DialogActions>
+//       </Dialog>
+//     </Box>
+//   );
+
+//   const FormView = ()=>(
+//     <Box sx={{ maxWidth:520, mt:2 }}>
+//       {error && <Alert severity="error" sx={{ mb:2 }}>{error}</Alert>}
+//       <Stack spacing={3}>
+//         <TextField label="Name" value={form.name} onChange={(e)=>setForm({...form,name:e.target.value})} required />
+//         <FormControl fullWidth>
+//           <InputLabel>User</InputLabel>
+//           <Select label="User" value={form.user} onChange={(e)=>setForm({...form,user:e.target.value})}>
+//             {["", ...SEED_USERS.map(u=>u.username)].map((u)=><MenuItem key={u} value={u}>{u||""}</MenuItem>)}
+//           </Select>
+//         </FormControl>
+//         <TextField label="Text" value={form.text} onChange={(e)=>setForm({...form,text:e.target.value})} />
+//         <Stack direction="row" spacing={2}>
+//           <Button variant="contained" onClick={handleSave}>Save</Button>
+//           <Button onClick={()=>{setForm(emptyForm);setPanel("list");}}>Cancel</Button>
+//         </Stack>
+//       </Stack>
+//     </Box>
+//   );
+
+//   return (
+//     <Box sx={{ p:3 }}>
+//       <Tabs value={panel} onChange={(_e,v)=>setPanel(v)} indicatorColor="primary" textColor="primary">
+//         <Tab value="list" label="List" />
+//         <Tab value="create" label="Create" />
+//         {panel==="edit" && <Tab value="edit" label="Edit"/>}
+//       </Tabs>
+//       {panel==="list" && <ListView/>}
+//       {panel!=="list" && <FormView/>}
+//     </Box>
+//   );
+// };
+
+// export default AdminDashboard;
+
+
+
+
+
+
+
+
 import React, { useState } from "react";
 import {
   AppBar,
@@ -1127,34 +1477,30 @@ import {
   MenuItem,
   FormControl,
   InputLabel,
+  Menu,
 } from "@mui/material";
 import { Edit as EditIcon, Delete as DeleteIcon } from "@mui/icons-material";
 import { Routes, Route, useNavigate, Navigate, useLocation } from "react-router-dom";
 import { v4 as uuid } from "uuid";
 
-/*************************************************************************
- * Demo seed data                                                        *
- *************************************************************************/
+/************************ Seed data *************************/
 const SEED_USERS = [
   { id: uuid(), username: "zpy9", email: "2@2.com", password: "hunter2", organization: "USYD" },
   { id: uuid(), username: "stephen", email: "3@3.com", password: "p@ssw0rd", organization: "UNSW" },
 ];
 const SEED_LOGS = [];
 
-/*************************************************************************
- * AdminDashboard                                                        *
- *************************************************************************/
+/********************** Admin shell *************************/
 const AdminDashboard = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const pathToTab = { "/admin/home": 0, "/admin/user": 1, "/admin/history": 2 };
-  const currentTab = pathToTab[location.pathname] ?? 0;
-
-  const handleTabChange = (_e, v) => {
-    const dest = Object.keys(pathToTab)[v];
-    navigate(dest);
+  const pathToTab = {
+    "/admin/home": 0,
+    "/admin/user": 1,
+    "/admin/history": 2,
   };
+  const currentTab = pathToTab[location.pathname] ?? 0;
 
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "#fafafa" }}>
@@ -1163,7 +1509,12 @@ const AdminDashboard = () => {
           <Typography variant="h6" fontWeight="bold" sx={{ mr: 4 }}>
             Admin Dashboard
           </Typography>
-          <Tabs value={currentTab} onChange={handleTabChange} indicatorColor="primary" textColor="primary">
+          <Tabs
+            value={currentTab}
+            onChange={(_e, v) => navigate(Object.keys(pathToTab)[v])}
+            indicatorColor="primary"
+            textColor="primary"
+          >
             <Tab label="Home" />
             <Tab label="User" />
             <Tab label="History Log" />
@@ -1181,18 +1532,14 @@ const AdminDashboard = () => {
   );
 };
 
-/*************************************************************************
- * Home                                                                  *
- *************************************************************************/
+/************************ Home ******************************/
 const HomePage = () => (
   <Stack alignItems="center" justifyContent="center" sx={{ mt: 10 }}>
     <Typography variant="h4">Welcome, Admin 👋</Typography>
   </Stack>
 );
 
-/*************************************************************************
- * User Management                                                       *
- *************************************************************************/
+/**************** Temporary User stub **********************/
 const UserPage = () => {
   /* tabs inside */
   const [panel, setPanel] = useState("list");
@@ -1324,66 +1671,110 @@ const UserPage = () => {
     </Box>
   );
 };
-
-/*************************************************************************
- * History Log                                                           *
- *************************************************************************/
+/******************** History Log ***************************/
 const HistoryLogPage = () => {
   const [panel, setPanel] = useState("list");
   const [logs, setLogs] = useState(SEED_LOGS);
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const emptyForm = { id: null, name: "", user: "", text: "", test: false };
+  const emptyForm = { id: "", name: "", user: "", text: "", test: false };
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
 
+  // filter dropdown
+  const [filterField, setFilterField] = useState("all"); // all | name | testie
+  const [anchorElFilter, setAnchorElFilter] = useState(null);
+
   /* helpers */
-  const filtered = logs.filter((l)=>
-    [l.name, l.user, l.text].some((f)=>f.toLowerCase().includes(search.toLowerCase()))
-  );
+  const filtered = logs.filter((l) => {
+    const term = search.toLowerCase();
+    const pick = (field) => field?.toLowerCase().includes(term);
+    if (filterField === "name") return pick(l.name);
+    if (filterField === "testie") return l.test && pick("testie");
+    return [l.name, l.user, l.text].some(pick);
+  });
 
-  const toggleId = (id)=>setSelectedIds(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id]);
+  const toggleId = (id) =>
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
-  const handleSave = ()=>{
-    if(!form.name) return setError("Name is required");
-    if(panel==="create") setLogs([...logs,{...form,id:uuid()}]);
-    else setLogs(logs.map(l=>l.id===form.id?form:l));
+  /* CRUD */
+  const handleSave = () => {
+    if (!form.name) return setError("Name is required");
+    if (panel === "create") setLogs([...logs, { ...form, id: uuid() }]);
+    else setLogs(logs.map((l) => (l.id === form.id ? form : l)));
     setForm(emptyForm);
     setPanel("list");
     setError("");
   };
-  const handleDelete=()=>{setLogs(logs.filter(l=>!selectedIds.includes(l.id)));setSelectedIds([]);setConfirmOpen(false);} ;
 
-  /* views */
+  const handleDelete = () => {
+    setLogs(logs.filter((l) => !selectedIds.includes(l.id)));
+    setSelectedIds([]);
+    setConfirmOpen(false);
+  };
+
+  /* List view */
   const ListView = () => (
-    <Box sx={{ mt:2 }}>
-      <Stack direction="row" spacing={2} alignItems="center" sx={{ mb:2 }}>
-        <Button variant="contained" onClick={()=>setPanel("create")}>Create</Button>
-        {selectedIds.length>0 && <Button color="error" onClick={()=>setConfirmOpen(true)}>Delete selected ({selectedIds.length})</Button>}
-        <TextField size="small" placeholder="Search" value={search} onChange={(e)=>setSearch(e.target.value)} sx={{ ml:"auto", width:250 }}/>
+    <Box sx={{ mt: 2 }}>
+      <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2 }}>
+        {/* Filter dropdown */}
+        <Button variant="outlined" onClick={(e) => setAnchorElFilter(e.currentTarget)}>
+          {filterField === "all" ? "Add Filter" : `Filter: ${filterField === "name" ? "Name" : "Testie"}`}
+        </Button>
+        <Menu anchorEl={anchorElFilter} open={Boolean(anchorElFilter)} onClose={() => setAnchorElFilter(null)}>
+          <MenuItem selected={filterField === "all"} onClick={() => { setFilterField("all"); setAnchorElFilter(null); }}>All</MenuItem>
+          <MenuItem selected={filterField === "name"} onClick={() => { setFilterField("name"); setAnchorElFilter(null); }}>Name</MenuItem>
+          <MenuItem selected={filterField === "testie"} onClick={() => { setFilterField("testie"); setAnchorElFilter(null); }}>Testie</MenuItem>
+        </Menu>
+
+        {/* Search box */}
+        <TextField
+          size="small"
+          placeholder="Search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          sx={{ ml: "auto", width: 250 }}
+        />
       </Stack>
+
       <TableContainer component={Paper} variant="outlined">
         <Table size="small">
           <TableHead>
             <TableRow>
               <TableCell padding="checkbox">
-                <Checkbox indeterminate={selectedIds.length>0&&selectedIds.length<logs.length} checked={logs.length>0&&selectedIds.length===logs.length} onChange={(_e,ch)=>setSelectedIds(ch?logs.map(l=>l.id):[])} />
+                <Checkbox
+                  indeterminate={selectedIds.length > 0 && selectedIds.length < logs.length}
+                  checked={logs.length > 0 && selectedIds.length === logs.length}
+                  onChange={(_e, ch) => setSelectedIds(ch ? logs.map((l) => l.id) : [])}
+                />
               </TableCell>
-              <TableCell></TableCell>
+              <TableCell />
               <TableCell>Name</TableCell>
               <TableCell>User Name</TableCell>
               <TableCell>Text</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
-            {filtered.length===0 && <TableRow><TableCell colSpan={5} align="center">There are no items in the table.</TableCell></TableRow>}
-            {filtered.map((l)=>(
+            {filtered.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={5} align="center">
+                  There are no items in the table.
+                </TableCell>
+              </TableRow>
+            )}
+            {filtered.map((l) => (
               <TableRow key={l.id} hover>
-                <TableCell padding="checkbox"><Checkbox checked={selectedIds.includes(l.id)} onChange={()=>toggleId(l.id)}/></TableCell>
+                <TableCell padding="checkbox">
+                  <Checkbox checked={selectedIds.includes(l.id)} onChange={() => toggleId(l.id)} />
+                </TableCell>
                 <TableCell>
-                  <IconButton size="small" onClick={()=>{setForm(l);setPanel("edit");}}><EditIcon fontSize="inherit"/></IconButton>
-                  <IconButton size="small" onClick={()=>{setSelectedIds([l.id]);setConfirmOpen(true);}}><DeleteIcon fontSize="inherit"/></IconButton>
+                  <IconButton size="small" onClick={() => { setForm(l); setPanel("edit"); }}>
+                    <EditIcon fontSize="inherit" />
+                  </IconButton>
+                  <IconButton size="small" onClick={() => { setSelectedIds([l.id]); setConfirmOpen(true); }}>
+                    <DeleteIcon fontSize="inherit" />
+                  </IconButton>
                 </TableCell>
                 <TableCell>{l.name}</TableCell>
                 <TableCell>{l.user}</TableCell>
@@ -1394,49 +1785,53 @@ const HistoryLogPage = () => {
         </Table>
       </TableContainer>
 
-      <Dialog open={confirmOpen} onClose={()=>setConfirmOpen(false)}>
+      {/* Delete confirm */}
+      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
         <DialogTitle>Delete Logs</DialogTitle>
-        <DialogContent><DialogContentText>Are you sure you want to delete selected records?</DialogContentText></DialogContent>
+        <DialogContent>
+          <DialogContentText>Are you sure you want to delete selected records?</DialogContentText>
+        </DialogContent>
         <DialogActions>
-          <Button onClick={()=>setConfirmOpen(false)}>Cancel</Button>
+          <Button onClick={() => setConfirmOpen(false)}>Cancel</Button>
           <Button color="error" onClick={handleDelete}>OK</Button>
         </DialogActions>
       </Dialog>
     </Box>
   );
 
-  const FormView = ()=>(
-    <Box sx={{ maxWidth:520, mt:2 }}>
-      {error && <Alert severity="error" sx={{ mb:2 }}>{error}</Alert>}
+  /* Form view */
+  const FormView = () => (
+    <Box sx={{ maxWidth: 520, mt: 2 }}>
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       <Stack spacing={3}>
-        <TextField label="Name" value={form.name} onChange={(e)=>setForm({...form,name:e.target.value})} required />
+        <TextField label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
         <FormControl fullWidth>
           <InputLabel>User</InputLabel>
-          <Select label="User" value={form.user} onChange={(e)=>setForm({...form,user:e.target.value})}>
-            {["", ...SEED_USERS.map(u=>u.username)].map((u)=><MenuItem key={u} value={u}>{u||""}</MenuItem>)}
+          <Select label="User" value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })}>
+            {SEED_USERS.map((u) => (
+              <MenuItem key={u.username} value={u.username}>{u.username}</MenuItem>
+            ))}
           </Select>
         </FormControl>
-        <TextField label="Text" value={form.text} onChange={(e)=>setForm({...form,text:e.target.value})} />
+        <TextField label="Text" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
         <Stack direction="row" spacing={2}>
           <Button variant="contained" onClick={handleSave}>Save</Button>
-          <Button onClick={()=>{setForm(emptyForm);setPanel("list");}}>Cancel</Button>
+          <Button onClick={() => { setForm(emptyForm); setPanel("list"); }}>Cancel</Button>
         </Stack>
       </Stack>
     </Box>
   );
 
   return (
-    <Box sx={{ p:3 }}>
-      <Tabs value={panel} onChange={(_e,v)=>setPanel(v)} indicatorColor="primary" textColor="primary">
+    <Box sx={{ p: 3 }}>
+      <Tabs value={panel} onChange={(_e, v) => setPanel(v)} indicatorColor="primary" textColor="primary">
         <Tab value="list" label="List" />
         <Tab value="create" label="Create" />
-        {panel==="edit" && <Tab value="edit" label="Edit"/>}
+        {panel === "edit" && <Tab value="edit" label="Edit" />}
       </Tabs>
-      {panel==="list" && <ListView/>}
-      {panel!=="list" && <FormView/>}
+      {panel === "list" ? <ListView /> : <FormView />}
     </Box>
   );
 };
 
 export default AdminDashboard;
-
