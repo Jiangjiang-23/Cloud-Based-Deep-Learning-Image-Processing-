@@ -45,7 +45,7 @@ function Profile({ token: propToken, setToken }) {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const { data } = await axios.get('http://localhost:5005/api/profile', {
+        const { data } = await axios.get('/api/profile', {
           headers: { Authorization: `Bearer ${token}` },
         });
         setEmail(data.email);
@@ -88,12 +88,12 @@ function Profile({ token: propToken, setToken }) {
         form.append('username', username);
         form.append('organization', organization);
         form.append('password', password);
-        await axios.put('http://localhost:5005/api/profile', form, {
+        await axios.put('/api/profile', form, {
           headers: { Authorization: `Bearer ${token}` },
         });
       } else {
         await axios.put(
-          'http://localhost:5005/api/profile',
+          '/api/profile',
           { email, username, organization, avatarUrl, password },
           { headers: { Authorization: `Bearer ${token}` } }
         );

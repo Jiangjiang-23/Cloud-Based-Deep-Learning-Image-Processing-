@@ -27,7 +27,7 @@ function InferParameter({ token: propToken, setToken }) {
   useEffect(() => {
     const fetchAvatar = async () => {
       try {
-        const res = await axios.get('http://localhost:5005/api/profile', {
+        const res = await axios.get('/api/profile', {
           headers: { Authorization: `Bearer ${token}` }
         });
         const avatarUrl = res.data.avatarUrl || '';

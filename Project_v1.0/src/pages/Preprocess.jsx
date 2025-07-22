@@ -19,7 +19,7 @@ const Preprocess = ({ token: propToken, setToken }) => {
 
   useEffect(() => {
     if (token) {
-      axios.get('http://localhost:5005/api/profile', {
+      axios.get('/api/profile', {
         headers: { Authorization: `Bearer ${token}` }
       })
       .then(res => {
@@ -40,7 +40,7 @@ const Preprocess = ({ token: propToken, setToken }) => {
     setLoading(true);
     setError('');
     try {
-      await axios.post('http://localhost:5005/api/run_preprocess', {}, {
+      await axios.post('/api/run_preprocess', {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
       navigate('/TrainAndInfer');

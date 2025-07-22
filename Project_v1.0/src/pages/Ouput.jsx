@@ -11,7 +11,7 @@ const Output = ({ token: propToken, setToken }) => {
 
   useEffect(() => {
     if (token) {
-      axios.get('http://localhost:5005/api/profile', {
+      axios.get('/api/profile', {
         headers: { Authorization: `Bearer ${token}` }
       })
       .then(res => {

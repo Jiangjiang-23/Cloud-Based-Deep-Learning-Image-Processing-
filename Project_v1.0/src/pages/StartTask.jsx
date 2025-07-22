@@ -25,7 +25,7 @@ const StartTask = ({ token: propToken /* , setToken */ }) => {
   useEffect(() => {
     const fetchAvatar = async () => {
       try {
-        const res = await axios.get('http://localhost:5005/api/profile', {
+        const res = await axios.get('/api/profile', {
           headers: { Authorization: `Bearer ${tokenState}` }
         });
         const avatarUrl = res.data.avatarUrl || '';
@@ -58,7 +58,7 @@ const StartTask = ({ token: propToken /* , setToken */ }) => {
     if (hrFiles) for (let file of hrFiles) formData.append('hr', file);
 
     try {
-      await axios.post('http://localhost:5005/api/upload', formData, {
+      await axios.post('/api/upload', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
           Authorization: `Bearer ${tokenState}`

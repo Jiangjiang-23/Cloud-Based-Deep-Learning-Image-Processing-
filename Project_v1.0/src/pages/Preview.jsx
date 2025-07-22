@@ -36,7 +36,7 @@ const Preview = ({ token: propToken, setToken }) => {
   useEffect(() => {
     const fetchAvatar = async () => {
       try {
-        const res = await axios.get('http://localhost:5005/api/profile', {
+        const res = await axios.get('/api/profile', {
           headers: { Authorization: `Bearer ${token}` }
         });
         const avatarUrl = res.data.avatarUrl || '';
@@ -54,7 +54,7 @@ const Preview = ({ token: propToken, setToken }) => {
   useEffect(() => {
     const fetchTiffImages = async () => {
       try {
-        const res = await axios.get('http://localhost:5005/api/upload-preview', {
+        const res = await axios.get('/api/upload-preview', {
           headers: { Authorization: `Bearer ${token}` }
         });
         setLrImages(res.data.lr_images || []);
@@ -109,7 +109,7 @@ const Preview = ({ token: propToken, setToken }) => {
                 background: "#222", my: 2, display: 'flex', alignItems: 'center', justifyContent: 'center'
               }}>
                 {lrImages.length > 0
-                  ? <TiffCanvas url={`http://localhost:5005${lrImages[index1]}`} brightness={brightnessLR} contrast={contrastLR} />
+                  ? <TiffCanvas url={lrImages[index1]} brightness={brightnessLR} contrast={contrastLR} />
                   : <img src={images1[index1]} alt={`Preview1 ${index1}`} style={{ maxHeight: '100%', maxWidth: '100%' }} />}
                 {lrImages.length === 0 &&
                   <Typography color="text.secondary" variant="caption" sx={{ position: 'absolute', left: 24, top: 24 }}>No TIFF</Typography>
@@ -161,7 +161,7 @@ const Preview = ({ token: propToken, setToken }) => {
                 background: "#222", my: 2, display: 'flex', alignItems: 'center', justifyContent: 'center'
               }}>
                 {hrImages.length > 0
-                  ? <TiffCanvas url={`http://localhost:5005${hrImages[index2]}`} brightness={brightnessHR} contrast={contrastHR} />
+                  ? <TiffCanvas url={hrImages[index2]} brightness={brightnessHR} contrast={contrastHR} />
                   : <img src={images2[index2]} alt={`Preview2 ${index2}`} style={{ maxHeight: '100%', maxWidth: '100%' }} />}
                 {hrImages.length === 0 &&
                   <Typography color="text.secondary" variant="caption" sx={{ position: 'absolute', left: 24, top: 24 }}>No TIFF</Typography>

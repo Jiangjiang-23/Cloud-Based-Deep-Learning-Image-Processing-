@@ -35,7 +35,7 @@ function Register({ setTokenFn }) {
     }
 
     try {
-      const res = await axios.post('http://localhost:5005/api/register', {
+      const res = await axios.post('/api/register', {
         email,
         username,                 
         organization,

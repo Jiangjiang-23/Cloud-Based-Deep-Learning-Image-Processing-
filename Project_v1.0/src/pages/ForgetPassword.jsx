@@ -50,7 +50,7 @@ export default function ForgetPassword() {
     if (newPw !== confirmPw) return setError('Passwords do not match');
 
     try {
-      await axios.post('http://localhost:5005/api/verify-reset-code', {
+      await axios.post('/api/verify-reset-code', {
         email,
         code,
         new_password: newPw,

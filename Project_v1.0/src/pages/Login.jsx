@@ -35,7 +35,7 @@ export default function Login({ setTokenFn }) {
     if (hasError) return;
 
     axios
-      .post('http://localhost:5005/api/login', { email, password })
+      .post('/api/login', { email, password })
       .then((response) => {
         const newToken = response.data.token;
         if (newToken) {

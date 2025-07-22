@@ -13,7 +13,7 @@ const Logout = ({ token, setToken }) => {
     // Send a POST request to the logout endpoint with the authorization header
     axios
       .post(
-        'http://localhost:5005/api/logout',
+        '/api/logout',
         {},
         {
           headers: { Authorization: `Bearer ${token}` },
