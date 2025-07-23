@@ -9,7 +9,7 @@ import Logout from '../pages/Logout.jsx';
 import TiffCanvas from '../components/TiffCanvas.jsx';
 import axios from 'axios';
 
-const FILE_HOST = 'http://127.0.0.1:5005';
+const FILE_HOST = window.location.origin;
 const imageBoxSize = 420;
 
 export default function Preprocess({ token: propToken, setToken }) {
