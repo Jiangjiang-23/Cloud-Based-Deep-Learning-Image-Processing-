@@ -2,16 +2,21 @@ import React, { useEffect, useState } from 'react';
 import {
   AppBar, Toolbar, Avatar, Box, Button, Typography
 } from '@mui/material';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import Logout from '../pages/Logout.jsx';
 import axios from 'axios';
 
 function TrainAndInfer({ token: propToken, setToken }) {
   const navigate = useNavigate();
+  const location = useLocation();
 
+  // 支持直接跳转和参数跳转
   const [token] = useState(() => propToken || localStorage.getItem('token') || '');
   const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
-  
+
+  // 解析 history_id（允许为空）
+  const historyId = new URLSearchParams(location.search).get('history_id') || '';
+
   useEffect(() => {
     const fetchAvatar = async () => {
       try {
@@ -27,6 +32,15 @@ function TrainAndInfer({ token: propToken, setToken }) {
     };
     if (token) fetchAvatar();
   }, [token]);
+
+  // 跳转函数，自动带 history_id 参数（如果有）
+  const jumpWithHistory = (path) => {
+    if (historyId) {
+      navigate(`${path}?history_id=${historyId}`);
+    } else {
+      navigate(path);
+    }
+  };
 
   return (
     <Box>
@@ -85,7 +99,7 @@ function TrainAndInfer({ token: propToken, setToken }) {
             color="primary"
             size="large"
             sx={{ minWidth: 120 }}
-            onClick={() => navigate('/TrainPreview')}
+            onClick={() => jumpWithHistory('/TrainPreview')}
           >
             TRAIN
           </Button>
@@ -95,7 +109,7 @@ function TrainAndInfer({ token: propToken, setToken }) {
             color="primary"
             size="large"
             sx={{ minWidth: 120 }}
-            onClick={() => navigate('/InferParameter')}
+            onClick={() => jumpWithHistory('/InferParameter')}
           >
             INFER
           </Button>
@@ -106,4 +120,3 @@ function TrainAndInfer({ token: propToken, setToken }) {
 }
 
 export default TrainAndInfer;
-
