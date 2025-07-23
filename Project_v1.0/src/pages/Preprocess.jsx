@@ -2,45 +2,70 @@ import React, { useState, useEffect } from 'react';
 import {
   Box, Button, Typography, Container, Grid,
   AppBar, Toolbar, Avatar, Paper, FormControl,
-  InputLabel, Select, MenuItem
+  InputLabel, Select, MenuItem, Slider
 } from '@mui/material';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import Logout from '../pages/Logout.jsx';
+import TiffCanvas from '../components/TiffCanvas.jsx';
 import axios from 'axios';
 
-const Preprocess = ({ token: propToken, setToken }) => {
-  const navigate = useNavigate();
-  const [token] = useState(() => propToken || localStorage.getItem('token') || '');
-  const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
+const FILE_HOST = 'http://127.0.0.1:5005';
+const imageBoxSize = 420;
 
+export default function Preprocess({ token: propToken, setToken }) {
+  const navigate  = useNavigate();
+  const location  = useLocation();
+
+  const [token]   = useState(() => propToken || localStorage.getItem('token') || '');
+  const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
   const [option, setOption] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // 图片状态
+  const [lrImages, setLrImages] = useState([]);
+  const [hrImages, setHrImages] = useState([]);
+  // 索引（拖条切图）
+  const [idxLR, setIdxLR] = useState(0);
+  const [idxHR, setIdxHR] = useState(0);
+
+  // 获取 history_id
+  const historyId = new URLSearchParams(location.search).get('history_id') || '';
+
+  // 拉头像
   useEffect(() => {
-    if (token) {
-      axios.get('/api/profile', {
-        headers: { Authorization: `Bearer ${token}` }
-      })
+    if (!token) return;
+    axios.get('/api/profile', { headers: { Authorization: `Bearer ${token}` } })
       .then(res => {
-        const avatarUrl = res.data.avatarUrl || '';
-        setAvatar(avatarUrl);
-        localStorage.setItem('avatar', avatarUrl);
+        const url = res.data.avatarUrl || '';
+        setAvatar(url);
+        localStorage.setItem('avatar', url);
       })
       .catch(console.error);
-    }
   }, [token]);
 
-  const handleOptionChange = (e) => {
-    setOption(e.target.value);
-  };
+  // 拉TIFF图像
+  useEffect(() => {
+    if (!token || !historyId) return;
+    axios.get(`/api/upload-preview?history_id=${historyId}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    .then(res => {
+      const abs = p => (p.startsWith('http') ? p : FILE_HOST + p);
+      setLrImages((res.data.lr_images || []).map(abs));
+      setHrImages((res.data.hr_images || []).map(abs));
+      setIdxLR(0);
+      setIdxHR(0);
+    })
+    .catch(err => setError('Failed to load preview images.'));
+  }, [token, historyId]);
 
-  // ✅ 点击 Continue 时先调用 /run_preprocess，再跳转
+  // 继续处理，结束后直接跳 /TrainAndInfer
   const handleContinue = async () => {
     setLoading(true);
     setError('');
     try {
-      await axios.post('/api/run_preprocess', {}, {
+      await axios.post('/api/run_preprocess', { history_id: historyId }, {
         headers: { Authorization: `Bearer ${token}` }
       });
       navigate('/TrainAndInfer');
@@ -52,13 +77,51 @@ const Preprocess = ({ token: propToken, setToken }) => {
     }
   };
 
+  // 图片面板（带拖条切图，无亮度对比度）
+  const ImageBox = ({ title, images, idx, setIdx }) => (
+    <Paper
+      elevation={4}
+      sx={{
+        minHeight: 300,
+        display: 'flex', flexDirection: 'column',
+        alignItems: 'center', justifyContent: 'flex-start',
+        p: 2, borderRadius: 4,
+        width: imageBoxSize + 20, // 保证框宽一致
+        mx: 'auto',
+      }}
+    >
+      <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>{title}</Typography>
+      <Box sx={{
+        width: imageBoxSize, height: imageBoxSize, borderRadius: 4, bgcolor: '#222',
+        my: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative'
+      }}>
+        {images.length > 0 ? (
+          <TiffCanvas url={images[idx]} />
+        ) : (
+          <Typography sx={{ color: 'grey.600' }}>No TIFF</Typography>
+        )}
+      </Box>
+      {images.length > 0 && (
+        <Slider
+          sx={{ width: imageBoxSize - 60, mb: 1 }}
+          value={idx}
+          min={0}
+          max={images.length - 1}
+          step={1}
+          marks={images.map((_, i) => ({ value: i, label: `${i + 1}` }))}
+          onChange={(_, v) => setIdx(v)}
+        />
+      )}
+    </Paper>
+  );
+
   return (
-    <Box>
-      <AppBar position="static" sx={{ bgcolor: '#333' }}>
+    <Box sx={{ minHeight: '100vh', bgcolor: '#f8fafc' }}>
+      <AppBar position="static" sx={{ bgcolor: '#222' }}>
         <Toolbar>
           <Typography
             variant="h6"
-            sx={{ flexGrow: 1, cursor: 'pointer' }}
+            sx={{ flexGrow: 1, fontWeight: 700, cursor: 'pointer' }}
             onClick={() => navigate('/dashboard')}
           >
             Dashboard
@@ -75,35 +138,35 @@ const Preprocess = ({ token: propToken, setToken }) => {
         </Toolbar>
       </AppBar>
 
-      <Container maxWidth="md" sx={{ mt: 8 }}>
-        <Grid container spacing={4} justifyContent="center">
-          <Grid item xs={12} md={6}>
-            <Paper
-              elevation={4}
-              sx={{ height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Typography>Preview Box 1</Typography>
-            </Paper>
+      {/* 居中大标题 */}
+      <Container maxWidth="md" sx={{ mt: 7, mb: 0, textAlign: 'center' }}>
+        <Typography variant="h4" fontWeight={700} gutterBottom>
+          Preprocessing
+        </Typography>
+      </Container>
+
+      {/* 图片框区域，整体居中 */}
+      <Container maxWidth="lg" sx={{ mt: 2, mb: 0 }}>
+        <Grid container spacing={5} justifyContent="center" alignItems="stretch">
+          <Grid item xs={12} md={6} lg={5}>
+            <ImageBox title="Low Resolution" images={lrImages} idx={idxLR} setIdx={setIdxLR} />
           </Grid>
-          <Grid item xs={12} md={6}>
-            <Paper
-              elevation={4}
-              sx={{ height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Typography>Preview Box 2</Typography>
-            </Paper>
+          <Grid item xs={12} md={6} lg={5}>
+            <ImageBox title="High Resolution" images={hrImages} idx={idxHR} setIdx={setIdxHR} />
           </Grid>
         </Grid>
+      </Container>
 
-        {/* 选项选择 */}
-        <Box sx={{ mt: 4, display: 'flex', justifyContent: 'center' }}>
+      {/* 选项下拉+按钮 */}
+      <Container maxWidth="md" sx={{ mt: 5, mb: 8 }}>
+        <Box sx={{ mt: 3, display: 'flex', justifyContent: 'center' }}>
           <FormControl sx={{ minWidth: 200 }}>
             <InputLabel id="preprocess-option-label">Option</InputLabel>
             <Select
               labelId="preprocess-option-label"
               value={option}
               label="Option"
-              onChange={handleOptionChange}
+              onChange={e => setOption(e.target.value)}
             >
               <MenuItem value="opt1">Option 1</MenuItem>
               <MenuItem value="opt2">Option 2</MenuItem>
@@ -111,15 +174,11 @@ const Preprocess = ({ token: propToken, setToken }) => {
             </Select>
           </FormControl>
         </Box>
-
-        {/* 继续按钮 */}
         <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
           <Button variant="contained" onClick={handleContinue} disabled={loading}>
             {loading ? 'Processing...' : 'Continue'}
           </Button>
         </Box>
-
-        {/* 错误提示 */}
         {error && (
           <Typography color="error" align="center" sx={{ mt: 2 }}>
             {error}
@@ -128,6 +187,4 @@ const Preprocess = ({ token: propToken, setToken }) => {
       </Container>
     </Box>
   );
-};
-
-export default Preprocess;
+}
