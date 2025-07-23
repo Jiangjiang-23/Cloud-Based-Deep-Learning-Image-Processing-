@@ -3,216 +3,127 @@ import {
   Box, Button, Typography, Container, Grid,
   AppBar, Toolbar, Avatar, Paper, Slider
 } from '@mui/material';
-import { useNavigate } from 'react-router-dom';
-import Logout from '../pages/Logout.jsx';
+import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
-import TiffCanvas from "../components/TiffCanvas.jsx";
+import Logout from '../pages/Logout.jsx';
+import TiffCanvas from '../components/TiffCanvas.jsx';
 
+// 统一配置
+const FILE_HOST = 'http://127.0.0.1:5005';
 const imageBoxSize = 420;
 
-const Preview = ({ token: propToken, setToken }) => {
-  const navigate = useNavigate();
-  const [token] = useState(() => propToken || localStorage.getItem('token') || '');
+export default function Preview({ token: propToken, setToken }) {
+  const navigate  = useNavigate();
+  const location  = useLocation();
+
+  // ====== 关键1：只在这里定义，且每次路由变更都能解析 ======
+  const historyId = new URLSearchParams(location.search).get('history_id') || '';
+  // Debug输出，开发必备
+  useEffect(() => {
+    console.log('当前路由:', location.pathname + location.search);
+    console.log('historyId:', historyId);
+  }, [location, historyId]);
+
+  // token & 头像
+  const [token]   = useState(() => propToken || localStorage.getItem('token') || '');
   const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
 
+  // 图片相关状态
   const [lrImages, setLrImages] = useState([]);
   const [hrImages, setHrImages] = useState([]);
-  const [images1] = useState([
-    '/images/sample1.png', '/images/sample2.png', '/images/sample3.png'
-  ]);
-  const [images2] = useState([
-    '/images/sampleA.png', '/images/sampleB.png', '/images/sampleC.png'
-  ]);
-  const [index1, setIndex1] = useState(0);
-  const [index2, setIndex2] = useState(0);
+  const [idxLR,    setIdxLR]    = useState(0);
+  const [idxHR,    setIdxHR]    = useState(0);
 
-  // 独立亮度对比度控制
-  const [brightnessLR, setBrightnessLR] = useState(0);
-  const [contrastLR, setContrastLR] = useState(1);
-  const [brightnessHR, setBrightnessHR] = useState(0);
-  const [contrastHR, setContrastHR] = useState(1);
+  const [bLR, setBLR] = useState(0);
+  const [cLR, setCLR] = useState(1);
+  const [bHR, setBHR] = useState(0);
+  const [cHR, setCHR] = useState(1);
 
-  // 拉取头像
+  // 拉头像
   useEffect(() => {
-    const fetchAvatar = async () => {
-      try {
-        const res = await axios.get('/api/profile', {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        const avatarUrl = res.data.avatarUrl || '';
-        setAvatar(avatarUrl);
-        localStorage.setItem('avatar', avatarUrl);
-      } catch (err) {
-        // eslint-disable-next-line
-        console.error('Failed to fetch avatar:', err);
-      }
-    };
-    if (token) fetchAvatar();
+    if (!token) return;
+    axios.get('/api/profile', { headers: { Authorization: `Bearer ${token}` } })
+      .then(res => {
+        const url = res.data.avatarUrl || '';
+        setAvatar(url);
+        localStorage.setItem('avatar', url);
+      })
+      .catch(console.error);
   }, [token]);
 
-  // 拉取tiff图片URL
+  // 拉TIFF图像
   useEffect(() => {
-    const fetchTiffImages = async () => {
-      try {
-        const res = await axios.get('/api/upload-preview', {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        setLrImages(res.data.lr_images || []);
-        setHrImages(res.data.hr_images || []);
-        setIndex1(0);
-        setIndex2(0);
-      } catch (err) {
-        // eslint-disable-next-line
-        console.error('Failed to fetch tiff images:', err);
-      }
-    };
-    if (token) fetchTiffImages();
-  }, [token]);
+    if (!token || !historyId) return;
+    // 新
+    axios.get(`/api/upload-preview?history_id=${historyId}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    .then(res => {
+      // 服务器返回相对路径，拼成绝对路径
+      const abs = p => (p.startsWith('http') ? p : FILE_HOST + p);
+      setLrImages((res.data.lr_images || []).map(abs));
+      setHrImages((res.data.hr_images || []).map(abs));
+      setIdxLR(0);
+      setIdxHR(0);
+      console.log('Preview Got LR:', res.data.lr_images);
+      console.log('Preview Got HR:', res.data.hr_images);
+    })
+    .catch(err => console.error('Fetch TIFF preview failed:', err));
+  }, [token, historyId]);
 
   return (
-    <Box sx={{ minHeight: '100vh', background: "#f8fafc" }}>
+    <Box sx={{ minHeight: '100vh', bgcolor: '#f8fafc' }}>
+      {/* 顶栏 */}
       <AppBar position="static" sx={{ bgcolor: '#222' }}>
         <Toolbar>
-          <Typography variant="h6" sx={{ flexGrow: 1, fontWeight: 'bold', cursor: 'pointer' }} onClick={() => navigate('/dashboard')}>
+          <Typography
+            variant="h6"
+            sx={{ flexGrow: 1, fontWeight: 700, cursor: 'pointer' }}
+            onClick={() => navigate('/dashboard')}
+          >
             Dashboard
           </Typography>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <Avatar
-              alt="User Avatar"
-              src={avatar || undefined}
-              sx={{ cursor: 'pointer', bgcolor: avatar ? 'transparent' : '#eee' }}
-              onClick={() => navigate('/profile')}
-            />
+            <Avatar src={avatar || undefined} onClick={() => navigate('/profile')}
+                    sx={{ cursor: 'pointer', bgcolor: avatar ? 'transparent' : '#eee' }} />
             {token && <Logout token={token} setToken={setToken} />}
           </Box>
         </Toolbar>
       </AppBar>
 
       <Container maxWidth="xl" sx={{ mt: 8, mb: 10 }}>
-        <Typography variant="h4" align="center" fontWeight={700} letterSpacing={2} gutterBottom>
+        <Typography variant="h4" align="center" fontWeight={700} gutterBottom>
           TIFF Image Preview
         </Typography>
-
-        <Grid container spacing={7} justifyContent="center" alignItems="flex-start" sx={{ mb: 5 }}>
-          {/* Low Resolution */}
-          <Grid item xs={12} md={5} lg={5} xl={4}>
-            <Paper
-              elevation={5}
-              sx={{
-                borderRadius: 5, boxShadow: 4, py: 2, background: "#fff",
-                minWidth: imageBoxSize + 40, minHeight: imageBoxSize + 120,
-                display: "flex", flexDirection: "column", alignItems: "center"
-              }}>
-              <Typography sx={{ fontSize: 20, fontWeight: 500, mb: 1, color: "text.secondary" }}>Low Resolution</Typography>
-              <Box sx={{
-                width: imageBoxSize, height: imageBoxSize, borderRadius: 4,
-                background: "#222", my: 2, display: 'flex', alignItems: 'center', justifyContent: 'center'
-              }}>
-                {lrImages.length > 0
-                  ? <TiffCanvas url={lrImages[index1]} brightness={brightnessLR} contrast={contrastLR} />
-                  : <img src={images1[index1]} alt={`Preview1 ${index1}`} style={{ maxHeight: '100%', maxWidth: '100%' }} />}
-                {lrImages.length === 0 &&
-                  <Typography color="text.secondary" variant="caption" sx={{ position: 'absolute', left: 24, top: 24 }}>No TIFF</Typography>
-                }
-              </Box>
-              {/* 低分辨率专属调节 */}
-              <Box sx={{ width: imageBoxSize - 60, mb: 1 }}>
-                <Typography fontSize={13.5} color="text.secondary" mb={-0.7}>Brightness</Typography>
-                <Slider
-                  value={brightnessLR}
-                  min={-128} max={128} step={1}
-                  valueLabelDisplay="auto"
-                  onChange={(_, v) => setBrightnessLR(v)}
-                  sx={{ width: "100%", mt: -1.0, mb: 1.2 }}
-                />
-                <Typography fontSize={13.5} color="text.secondary" mb={-0.7}>Contrast</Typography>
-                <Slider
-                  value={contrastLR}
-                  min={0.1} max={3} step={0.01}
-                  valueLabelDisplay="auto"
-                  onChange={(_, v) => setContrastLR(v)}
-                  sx={{ width: "100%", mt: -1.0 }}
-                />
-              </Box>
-              <Slider
-                sx={{ width: imageBoxSize - 60, mb: 1 }}
-                value={index1}
-                min={0}
-                max={(lrImages.length > 0 ? lrImages.length : images1.length) - 1}
-                step={1}
-                marks={(lrImages.length > 0 ? lrImages : images1).map((_, i) => ({ value: i, label: `${i + 1}` }))}
-                onChange={(_, v) => setIndex1(v)}
-              />
-            </Paper>
-          </Grid>
-
-          {/* High Resolution */}
-          <Grid item xs={12} md={5} lg={5} xl={4}>
-            <Paper
-              elevation={5}
-              sx={{
-                borderRadius: 5, boxShadow: 4, py: 2, background: "#fff",
-                minWidth: imageBoxSize + 40, minHeight: imageBoxSize + 120,
-                display: "flex", flexDirection: "column", alignItems: "center"
-              }}>
-              <Typography sx={{ fontSize: 20, fontWeight: 500, mb: 1, color: "text.secondary" }}>High Resolution</Typography>
-              <Box sx={{
-                width: imageBoxSize, height: imageBoxSize, borderRadius: 4,
-                background: "#222", my: 2, display: 'flex', alignItems: 'center', justifyContent: 'center'
-              }}>
-                {hrImages.length > 0
-                  ? <TiffCanvas url={hrImages[index2]} brightness={brightnessHR} contrast={contrastHR} />
-                  : <img src={images2[index2]} alt={`Preview2 ${index2}`} style={{ maxHeight: '100%', maxWidth: '100%' }} />}
-                {hrImages.length === 0 &&
-                  <Typography color="text.secondary" variant="caption" sx={{ position: 'absolute', left: 24, top: 24 }}>No TIFF</Typography>
-                }
-              </Box>
-              {/* 高分辨率专属调节 */}
-              <Box sx={{ width: imageBoxSize - 60, mb: 1 }}>
-                <Typography fontSize={13.5} color="text.secondary" mb={-0.7}>Brightness</Typography>
-                <Slider
-                  value={brightnessHR}
-                  min={-128} max={128} step={1}
-                  valueLabelDisplay="auto"
-                  onChange={(_, v) => setBrightnessHR(v)}
-                  sx={{ width: "100%", mt: -1.0, mb: 1.2 }}
-                />
-                <Typography fontSize={13.5} color="text.secondary" mb={-0.7}>Contrast</Typography>
-                <Slider
-                  value={contrastHR}
-                  min={0.1} max={3} step={0.01}
-                  valueLabelDisplay="auto"
-                  onChange={(_, v) => setContrastHR(v)}
-                  sx={{ width: "100%", mt: -1.0 }}
-                />
-              </Box>
-              <Slider
-                sx={{ width: imageBoxSize - 60, mb: 1 }}
-                value={index2}
-                min={0}
-                max={(hrImages.length > 0 ? hrImages.length : images2.length) - 1}
-                step={1}
-                marks={(hrImages.length > 0 ? hrImages : images2).map((_, i) => ({ value: i, label: `${i + 1}` }))}
-                onChange={(_, v) => setIndex2(v)}
-              />
-            </Paper>
-          </Grid>
+        <Grid container spacing={7} justifyContent="center" sx={{ mb: 5 }}>
+          <ImagePanel
+            title="Low Resolution"
+            images={lrImages}
+            idx={idxLR}
+            setIdx={setIdxLR}
+            brightness={bLR}
+            contrast={cLR}
+            setBrightness={setBLR}
+            setContrast={setCLR}
+          />
+          <ImagePanel
+            title="High Resolution"
+            images={hrImages}
+            idx={idxHR}
+            setIdx={setIdxHR}
+            brightness={bHR}
+            contrast={cHR}
+            setBrightness={setBHR}
+            setContrast={setCHR}
+          />
         </Grid>
-
-        {/* 操作按钮 */}
         <Box sx={{ display: 'flex', justifyContent: 'center', mt: 6 }}>
           <Button
             variant="contained"
             size="large"
-            sx={{
-              px: 5, py: 1.5,
-              fontWeight: 700, fontSize: 18,
-              borderRadius: 3,
-              letterSpacing: 2,
-              boxShadow: 5,
-              bgcolor: "#1976d2"
-            }}
-            onClick={() => navigate('/preprocess')}
+            sx={goBtn}
+            onClick={() => navigate('/preprocess?history_id=' + historyId)}
+            disabled={!historyId}
           >
             GO TO PREPROCESS
           </Button>
@@ -220,6 +131,72 @@ const Preview = ({ token: propToken, setToken }) => {
       </Container>
     </Box>
   );
-};
+}
 
-export default Preview;
+// 图片面板
+function ImagePanel ({
+  title, images, idx, setIdx,
+  brightness, contrast, setBrightness, setContrast
+}) {
+  return (
+    <Grid item xs={12} md={5} lg={5} xl={4}>
+      <Paper sx={paperStyle}>
+        <Typography sx={titleStyle}>{title}</Typography>
+        <Box sx={canvasStyle}>
+          {images.length > 0
+            ? <TiffCanvas url={images[idx]} brightness={brightness} contrast={contrast}/>
+            : <Box sx={blankBox} />}
+          {images.length === 0 && (
+            <Typography sx={noTiff}>No TIFF</Typography>
+          )}
+        </Box>
+        <Adjust
+          brightness={brightness} contrast={contrast}
+          setBrightness={setBrightness} setContrast={setContrast}
+        />
+        {images.length > 0 && (
+          <Slider
+            sx={slider}
+            value={idx}
+            min={0}
+            max={images.length - 1}
+            step={1}
+            marks={images.map((_, i) => ({ value: i, label: `${i + 1}` }))}
+            onChange={(_, v) => setIdx(v)}
+          />
+        )}
+      </Paper>
+    </Grid>
+  );
+}
+
+// 亮度对比度调节
+function Adjust ({ brightness, contrast, setBrightness, setContrast }) {
+  return (
+    <Box sx={{ width: imageBoxSize - 60, mb: 1 }}>
+      <Typography fontSize={13.5} color="text.secondary" mb={-0.7}>Brightness</Typography>
+      <Slider value={brightness} min={-128} max={128} step={1} valueLabelDisplay="auto"
+              onChange={(_, v) => setBrightness(v)} sx={{ mt: -1, mb: 1.2 }} />
+      <Typography fontSize={13.5} color="text.secondary" mb={-0.7}>Contrast</Typography>
+      <Slider value={contrast}  min={0.1} max={3}   step={0.01} valueLabelDisplay="auto"
+              onChange={(_, v) => setContrast(v)}  sx={{ mt: -1 }} />
+    </Box>
+  );
+}
+
+// 样式
+const paperStyle = {
+  borderRadius: 5, boxShadow: 4, py: 2, bgcolor: '#fff',
+  minWidth: imageBoxSize + 40, minHeight: imageBoxSize + 120,
+  display: 'flex', flexDirection: 'column', alignItems: 'center'
+};
+const titleStyle = { fontSize: 20, fontWeight: 500, mb: 1, color: 'text.secondary' };
+const canvasStyle = {
+  width: imageBoxSize, height: imageBoxSize, borderRadius: 4, bgcolor: '#222',
+  my: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative'
+};
+const blankBox = { width: '100%', height: '100%', bgcolor: '#222' };
+const noTiff   = { position: 'absolute', left: 24, top: 24, color: 'text.secondary' };
+const slider   = { width: imageBoxSize - 60, mb: 1 };
+const goBtn    = { px: 5, py: 1.5, fontWeight: 700, fontSize: 18, letterSpacing: 2, boxShadow: 5 };
+
