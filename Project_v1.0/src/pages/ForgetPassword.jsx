@@ -30,7 +30,7 @@ export default function ForgetPassword() {
     if (!validateEmail(email)) return setError('Enter a valid email');
 
     try {
-      await axios.post('http://localhost:5005/api/send-reset-code', { email });
+      await axios.post('/api/send-reset-code', { email });
       setInfo('Verification code has been sent to your email.');
       setStep('reset');
     } catch (err) {
