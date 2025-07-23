@@ -7,21 +7,25 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Logout from '../pages/Logout.jsx';
 
-const StartTask = ({ token: propToken /* , setToken */ }) => {
+const StartTask = ({ token: propToken }) => {
   const navigate = useNavigate();
 
-  // 与 History 完全一致，组件内部 tokenState（不直接用父 setToken）
+
   const [tokenState, setTokenState] = useState(() => propToken || localStorage.getItem('token') || '');
   const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
+  const [lrFiles, setLrFiles] = useState(null);
+  const [hrFiles, setHrFiles] = useState(null);
+  const [lrProgress, setLrProgress] = useState(0);
+  const [hrProgress, setHrProgress] = useState(0);
+  const [lrFolderName, setLrFolderName] = useState('');
+  const [hrFolderName, setHrFolderName] = useState('');
 
-  // 登出后自动跳转
   useEffect(() => {
     if (!tokenState) {
       navigate('/login');
     }
   }, [tokenState, navigate]);
 
-  // 拉取头像
   useEffect(() => {
     const fetchAvatar = async () => {
       try {
@@ -38,13 +42,6 @@ const StartTask = ({ token: propToken /* , setToken */ }) => {
     if (tokenState) fetchAvatar();
   }, [tokenState]);
 
-  const [lrFiles, setLrFiles] = useState(null);
-  const [hrFiles, setHrFiles] = useState(null);
-  const [lrProgress, setLrProgress] = useState(0);
-  const [hrProgress, setHrProgress] = useState(0);
-  const [lrFolderName, setLrFolderName] = useState('');
-  const [hrFolderName, setHrFolderName] = useState('');
-
   const extractFolderName = (files) => {
     if (!files || files.length === 0) return 'Unknown';
     const fullPath = files[0].webkitRelativePath || files[0].name;
@@ -58,7 +55,7 @@ const StartTask = ({ token: propToken /* , setToken */ }) => {
     if (hrFiles) for (let file of hrFiles) formData.append('hr', file);
 
     try {
-      await axios.post('/api/upload', formData, {
+      const res = await axios.post('/api/upload', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
           Authorization: `Bearer ${tokenState}`
@@ -69,10 +66,12 @@ const StartTask = ({ token: propToken /* , setToken */ }) => {
           setHrProgress(percent);
         }
       });
+      const historyId = res.data.history_id;
       alert('Upload successful!');
-      navigate('/preview', { state: { lrFolderName, hrFolderName } });
-    } catch {
+      navigate(`/preview?history_id=${historyId}`);
+    } catch (err) {
       alert('Upload failed.');
+      console.error('Upload error:', err);
       setLrProgress(0);
       setHrProgress(0);
     }
@@ -84,18 +83,21 @@ const StartTask = ({ token: propToken /* , setToken */ }) => {
     setLrFolderName(extractFolderName(files));
     setLrProgress(0);
   };
+
   const handleHrChange = (e) => {
     const files = e.target.files;
     setHrFiles(files);
     setHrFolderName(extractFolderName(files));
     setHrProgress(0);
   };
+
   const handleStartUpload = async () => {
     if (!lrFiles || !hrFiles) {
       alert('Please select both LR and HR folders before uploading.');
       return;
     }
-    setLrProgress(0); setHrProgress(0);
+    setLrProgress(0);
+    setHrProgress(0);
     await uploadAllFiles(lrFiles, hrFiles);
   };
 
@@ -126,7 +128,6 @@ const StartTask = ({ token: propToken /* , setToken */ }) => {
               }}
               onClick={() => navigate('/profile')}
             />
-            {/* 完全等同 History：内部 tokenState 控制，Logout 用 setTokenState */}
             {tokenState && <Logout token={tokenState} setToken={setTokenState} />}
           </Box>
         </Toolbar>
@@ -136,6 +137,7 @@ const StartTask = ({ token: propToken /* , setToken */ }) => {
         <Typography variant="h3" align="center" gutterBottom>
           Upload TIFF Folders
         </Typography>
+
         <Grid container spacing={6} justifyContent="center" alignItems="stretch" sx={{ mt: 6 }}>
           <Grid item xs={12} md={5}>
             <Paper elevation={8} sx={{ p: 5, minHeight: 300, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
@@ -162,6 +164,7 @@ const StartTask = ({ token: propToken /* , setToken */ }) => {
               </Box>
             </Paper>
           </Grid>
+
           <Grid item xs={12} md={5}>
             <Paper elevation={8} sx={{ p: 5, minHeight: 300, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <Box>
@@ -188,7 +191,8 @@ const StartTask = ({ token: propToken /* , setToken */ }) => {
             </Paper>
           </Grid>
         </Grid>
-        <Box display="flex" justifyContent="center" mt={8}>
+
+        <Box display="flex" justifyContent="center" gap={4} mt={8}>
           <Button
             variant="contained"
             size="large"
@@ -196,6 +200,15 @@ const StartTask = ({ token: propToken /* , setToken */ }) => {
             onClick={handleStartUpload}
           >
             UPLOAD FILES
+          </Button>
+
+          <Button
+            variant="outlined"
+            size="large"
+            sx={{ px: 6, py: 1.8, fontSize: '1.2rem', borderWidth: 2 }}
+            onClick={() => navigate('/history')}
+          >
+            View History
           </Button>
         </Box>
       </Container>
