@@ -18,6 +18,13 @@ const History = ({ token: propToken, setToken }) => {
   const [historyData, setHistoryData] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // ✅ 登出后跳转回 login
+  useEffect(() => {
+    if (!tokenState) {
+      navigate('/login');
+    }
+  }, [tokenState, navigate]);
+
   // 获取头像
   useEffect(() => {
     if (!tokenState) return;
@@ -82,7 +89,12 @@ const History = ({ token: propToken, setToken }) => {
               sx={{ cursor: 'pointer', bgcolor: avatar ? 'transparent' : '#eee' }}
               onClick={() => navigate('/profile')}
             />
-            {tokenState && <Logout token={tokenState} setToken={setToken} />}
+            {tokenState && (
+              <Logout token={tokenState} setToken={t => {
+                setTokenState(t);  // 同时更新本地 state
+                setToken(t);       // 也更新父组件
+              }} />
+            )}
           </Box>
         </Toolbar>
       </AppBar>
@@ -113,7 +125,7 @@ const History = ({ token: propToken, setToken }) => {
                         </span>
                       </span>
                     }
-                    secondary={item.timestamp ? `Created: ${item.timestamp}` : null}
+                    secondary={item.createtime ? `Created: ${item.createtime}` : null}
                   />
                   <Box display="flex" justifyContent="flex-end" mt={1}>
                     <Button
