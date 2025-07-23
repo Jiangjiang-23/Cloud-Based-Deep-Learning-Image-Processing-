@@ -11,60 +11,50 @@ import axios from 'axios';
 const History = ({ token: propToken, setToken }) => {
   const navigate = useNavigate();
 
-  // ✅ 改为完整的 token 状态对（可更新）
+  // 令牌与头像
   const [tokenState, setTokenState] = useState(() => propToken || localStorage.getItem('token') || '');
   const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
 
   const [historyData, setHistoryData] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // ✅ 拉取 avatar
+  // 获取头像
   useEffect(() => {
-    const fetchAvatar = async () => {
-      try {
-        const res = await axios.get('/api/profile', {
-          headers: { Authorization: `Bearer ${tokenState}` }
-        });
-        const avatarUrl = res.data.avatarUrl || '';
-        setAvatar(avatarUrl);
-        localStorage.setItem('avatar', avatarUrl);
-      } catch (err) {
-        console.error("Failed to fetch avatar:", err);
-      }
-    };
-    if (tokenState) fetchAvatar();
+    if (!tokenState) return;
+    axios.get('/api/profile', {
+      headers: { Authorization: `Bearer ${tokenState}` }
+    }).then(res => {
+      const avatarUrl = res.data.avatarUrl || '';
+      setAvatar(avatarUrl);
+      localStorage.setItem('avatar', avatarUrl);
+    }).catch(console.error);
   }, [tokenState]);
 
-  // 模拟后端获取历史数据
+  // 获取历史数据
   useEffect(() => {
-    setTimeout(() => {
-      setHistoryData([
-        {
-          id: 'model_001',
-          timestamp: '2025-06-15 10:23',
-          description: 'Trained on LR_001 + HR_001',
-          status: 'Completed',
-        },
-        {
-          id: 'model_002',
-          timestamp: '2025-06-10 15:40',
-          description: 'Trained on LR_old + HR_old',
-          status: 'Completed',
-        },
-        {
-          id: 'model_003',
-          timestamp: '2025-05-28 09:12',
-          description: 'Training interrupted',
-          status: 'Failed',
-        },
-      ]);
-      setLoading(false);
-    }, 800);
-  }, []);
+    if (!tokenState) return;
+    setLoading(true);
+    axios.get('/api/history', {
+      headers: { Authorization: `Bearer ${tokenState}` }
+    })
+      .then(res => {
+        setHistoryData(res.data);
+        setLoading(false);
+      })
+      .catch(err => {
+        setHistoryData([]);
+        setLoading(false);
+        console.error('Fetch history error:', err);
+      });
+  }, [tokenState]);
 
-  const handleReuseModel = (modelId) => {
-    alert(`You selected to reuse model: ${modelId}`);
-    // TODO: 后续逻辑
+  // 只做条件跳转
+  const handleReuseModel = (item) => {
+    if (item.preprocess_status === 'preprocessed') {
+      navigate(`/TrainAndInfer?history_id=${item.history_id}`);
+    } else {
+      navigate(`/preview?history_id=${item.history_id}`);
+    }
   };
 
   return (
@@ -77,7 +67,7 @@ const History = ({ token: propToken, setToken }) => {
             onClick={() => navigate('/dashboard')}
             role="button"
             tabIndex={0}
-            onKeyPress={(e) => {
+            onKeyPress={e => {
               if (e.key === 'Enter' || e.key === ' ') navigate('/dashboard');
             }}
           >
@@ -85,19 +75,14 @@ const History = ({ token: propToken, setToken }) => {
               Dashboard
             </Typography>
           </Box>
-
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Avatar
               alt="User Avatar"
               src={avatar || undefined}
-              sx={{
-                cursor: 'pointer',
-                bgcolor: avatar ? 'transparent' : '#eee'
-              }}
+              sx={{ cursor: 'pointer', bgcolor: avatar ? 'transparent' : '#eee' }}
               onClick={() => navigate('/profile')}
             />
-            {/* ✅ 修复：传入可更新的 token 和 setToken */}
-            {tokenState && <Logout token={tokenState} setToken={setTokenState} />}
+            {tokenState && <Logout token={tokenState} setToken={setToken} />}
           </Box>
         </Toolbar>
       </AppBar>
@@ -116,26 +101,31 @@ const History = ({ token: propToken, setToken }) => {
           <Typography align="center" mt={4}>No training history found.</Typography>
         ) : (
           <List>
-            {historyData.map((item, index) => (
-              <React.Fragment key={item.id}>
+            {historyData.map((item, idx) => (
+              <React.Fragment key={item.history_id}>
                 <ListItem alignItems="flex-start" sx={{ flexDirection: 'column', alignItems: 'stretch' }}>
                   <ListItemText
-                    primary={`[${item.status}] ${item.timestamp}`}
-                    secondary={item.description}
+                    primary={
+                      <span>
+                        <b>[{item.train_status || 'untrained'}]</b>
+                        <span style={{ marginLeft: 12, fontWeight: 400, color: '#888', fontSize: 17 }}>
+                          ID: {item.history_id} | Preprocess: {item.preprocess_status || 'unpreprocessed'}
+                        </span>
+                      </span>
+                    }
+                    secondary={item.timestamp ? `Created: ${item.timestamp}` : null}
                   />
-                  {item.status === 'Completed' && (
-                    <Box display="flex" justifyContent="flex-end" mt={1}>
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        onClick={() => handleReuseModel(item.id)}
-                      >
-                        Use this model
-                      </Button>
-                    </Box>
-                  )}
+                  <Box display="flex" justifyContent="flex-end" mt={1}>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      onClick={() => handleReuseModel(item)}
+                    >
+                      USE THIS MODEL
+                    </Button>
+                  </Box>
                 </ListItem>
-                {index < historyData.length - 1 && <Divider />}
+                {idx < historyData.length - 1 && <Divider />}
               </React.Fragment>
             ))}
           </List>
