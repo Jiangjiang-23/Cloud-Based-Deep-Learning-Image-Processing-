@@ -10,6 +10,9 @@ const TiffCanvas = ({ url, brightness = 0, contrast = 1 }) => {
 
   useEffect(() => {
     if (!url || !window.UTIF) return;
+
+    let isUnmounted = false; // 卸载保护
+
     const fetchAndDraw = async () => {
       try {
         const res = await fetch(url);
@@ -24,15 +27,15 @@ const TiffCanvas = ({ url, brightness = 0, contrast = 1 }) => {
         for (let i = 0; i < rgba.length; i += 4) {
           for (let c = 0; c < 3; c++) {
             let val = rgba[i + c];
-            // 对比度
-            val = ((val - 128) * contrast) + 128;
-            // 亮度
-            val = val + brightness;
+            val = ((val - 128) * contrast) + 128; // 对比度
+            val = val + brightness; // 亮度
             rgba[i + c] = Math.max(0, Math.min(255, val));
           }
         }
 
+        // 判空，避免组件卸载或还没挂载时报错
         const canvas = canvasRef.current;
+        if (!canvas || isUnmounted) return;
         canvas.width = width;
         canvas.height = height;
         const ctx = canvas.getContext("2d");
@@ -44,6 +47,9 @@ const TiffCanvas = ({ url, brightness = 0, contrast = 1 }) => {
       }
     };
     fetchAndDraw();
+
+    // 清理函数，防止内存泄漏与异步操作未完成导致的报错
+    return () => { isUnmounted = true; };
   }, [url, brightness, contrast]);
 
   return <canvas ref={canvasRef} style={{ maxWidth: "100%", maxHeight: "100%" }} />;
