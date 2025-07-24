@@ -114,6 +114,16 @@ const AdminPanel = () => {
     { field: "username", headerName: "Username", flex: 1 },
     { field: "email", headerName: "Email", flex: 1 },
     { field: "organization", headerName: "Organization", flex: 1 },
+    { 
+      field: "banned", 
+      headerName: "Banned", 
+      flex: 1,
+      renderCell: (params) => (
+        <span style={{ color: params.value ? 'red' : 'green' }}>
+          {params.value ? 'Yes' : 'No'}
+        </span>
+      )
+    },
     {
       field: "actions",
       headerName: "Actions",
