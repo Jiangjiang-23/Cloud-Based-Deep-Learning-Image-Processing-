@@ -8,12 +8,12 @@ import TrainPreview from './pages/TrainPreview.jsx';
 import InferParameter from './pages/InferParameter.jsx';
 import History from './pages/History.jsx';
 import StartTask from './pages/StartTask.jsx';
-import Profile from './pages/Profile.jsx'; // 你刚刚写的页面
+import Profile from './pages/Profile.jsx'; 
 import Preview from './pages/Preview.jsx';
 import Preprocess from './pages/Preprocess.jsx';
 import Output from './pages/Ouput.jsx';
 import ForgetPassword from './pages/ForgetPassword.jsx';
-import AdminPanel from "./pages/Admin.jsx"; // Import AdminPanel
+import AdminPanel from "./pages/Admin.jsx"; // AddImport AdminPanel
 
 // import EditPresentation from './pages/editPresentation.jsx'; // go to the edit presentation page
 // import PresentationPreview from './pages/presentationPreview.jsx';// go to the presentation page

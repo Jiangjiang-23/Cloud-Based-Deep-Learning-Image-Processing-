@@ -46,7 +46,7 @@ function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/register" element={<Register token={token} handleSuccess = {handleNewToken} />} />
         <Route path="/login" element={<Login token={token} handleSuccess={handleNewToken} />} />
-        <Route path="/admin" element={<AdminPanel />} /> {/* Admin route */}
+        <Route path="/admin" element={<AdminPanel />} /> {/* Add Admin route */}
       </Routes>
       {token && (
         <>
