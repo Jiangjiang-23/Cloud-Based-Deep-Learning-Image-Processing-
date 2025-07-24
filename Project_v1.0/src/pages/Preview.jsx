@@ -8,27 +8,42 @@ import axios from 'axios';
 import Logout from '../pages/Logout.jsx';
 import TiffCanvas from '../components/TiffCanvas.jsx';
 
-// 统一配置
 const FILE_HOST = window.location.origin;
 const imageBoxSize = 420;
+
+// 严格按百分之10采样（大于10张），10张及以下全部展示
+function pickStrict10Percent(arr) {
+  const n = arr.length;
+  if (n === 0) return [];
+  if (n <= 10) return arr.map((url, idx) => ({ idx, url }));
+  const idxs = [];
+  for (let i = 0; i < 10; i++) {
+    idxs.push(Math.floor(i * n / 10));
+  }
+  idxs.push(n - 1); // 最后一张
+  return idxs.map(idx => ({ idx, url: arr[idx] }));
+}
+
+// 提取图片编号，如000308
+function extractScanNumber(url = "") {
+  const match = url.match(/_(\d{6})\.tif$/i);
+  if (match) return match[1];
+  return url.split('/').pop() || "";
+}
 
 export default function Preview({ token: propToken, setToken }) {
   const navigate  = useNavigate();
   const location  = useLocation();
-
-  // ====== 关键1：只在这里定义，且每次路由变更都能解析 ======
   const historyId = new URLSearchParams(location.search).get('history_id') || '';
-  // Debug输出，开发必备
+
   useEffect(() => {
     console.log('当前路由:', location.pathname + location.search);
     console.log('historyId:', historyId);
   }, [location, historyId]);
 
-  // token & 头像
   const [token]   = useState(() => propToken || localStorage.getItem('token') || '');
   const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
 
-  // 图片相关状态
   const [lrImages, setLrImages] = useState([]);
   const [hrImages, setHrImages] = useState([]);
   const [idxLR,    setIdxLR]    = useState(0);
@@ -39,7 +54,6 @@ export default function Preview({ token: propToken, setToken }) {
   const [bHR, setBHR] = useState(0);
   const [cHR, setCHR] = useState(1);
 
-  // 拉头像
   useEffect(() => {
     if (!token) return;
     axios.get('/api/profile', { headers: { Authorization: `Bearer ${token}` } })
@@ -51,22 +65,23 @@ export default function Preview({ token: propToken, setToken }) {
       .catch(console.error);
   }, [token]);
 
-  // 拉TIFF图像
   useEffect(() => {
     if (!token || !historyId) return;
-    // 新
     axios.get(`/api/upload-preview?history_id=${historyId}`, {
       headers: { Authorization: `Bearer ${token}` }
     })
     .then(res => {
-      // 服务器返回相对路径，拼成绝对路径
       const abs = p => (p.startsWith('http') ? p : FILE_HOST + p);
-      setLrImages((res.data.lr_images || []).map(abs));
-      setHrImages((res.data.hr_images || []).map(abs));
+      const lrArr = (res.data.lr_images || []).map(abs);
+      const hrArr = (res.data.hr_images || []).map(abs);
+      setLrImages(pickStrict10Percent(lrArr));
+      setHrImages(pickStrict10Percent(hrArr));
       setIdxLR(0);
       setIdxHR(0);
-      console.log('Preview Got LR:', res.data.lr_images);
-      console.log('Preview Got HR:', res.data.hr_images);
+
+      // 调试输出
+      console.log('采样LR:', pickStrict10Percent(lrArr).map(x=>x.idx));
+      console.log('采样HR:', pickStrict10Percent(hrArr).map(x=>x.idx));
     })
     .catch(err => console.error('Fetch TIFF preview failed:', err));
   }, [token, historyId]);
@@ -133,35 +148,45 @@ export default function Preview({ token: propToken, setToken }) {
   );
 }
 
-// 图片面板
+// 图片面板，图片下方显示编号
 function ImagePanel ({
   title, images, idx, setIdx,
   brightness, contrast, setBrightness, setContrast
 }) {
+  const current = images[idx] || {};
   return (
     <Grid item xs={12} md={5} lg={5} xl={4}>
       <Paper sx={paperStyle}>
         <Typography sx={titleStyle}>{title}</Typography>
         <Box sx={canvasStyle}>
           {images.length > 0
-            ? <TiffCanvas url={images[idx]} brightness={brightness} contrast={contrast}/>
+            ? <TiffCanvas url={current.url} brightness={brightness} contrast={contrast}/>
             : <Box sx={blankBox} />}
           {images.length === 0 && (
             <Typography sx={noTiff}>No TIFF</Typography>
           )}
         </Box>
+        {/* 图片编号显示块 */}
+        <Box sx={{ mb: 2 }}>
+          <Typography variant="subtitle2" align="center" sx={{ letterSpacing: 1.5 }}>
+            {current.url ? `Image Number: ${extractScanNumber(current.url)}` : ''}
+          </Typography>
+        </Box>
         <Adjust
           brightness={brightness} contrast={contrast}
           setBrightness={setBrightness} setContrast={setContrast}
         />
-        {images.length > 0 && (
+        {images.length > 1 && (
           <Slider
             sx={slider}
             value={idx}
             min={0}
             max={images.length - 1}
             step={1}
-            marks={images.map((_, i) => ({ value: i, label: `${i + 1}` }))}
+            marks={images.map((img, i) => ({
+              value: i,
+              label: `${img.idx + 1}`
+            }))}
             onChange={(_, v) => setIdx(v)}
           />
         )}
@@ -170,7 +195,6 @@ function ImagePanel ({
   );
 }
 
-// 亮度对比度调节
 function Adjust ({ brightness, contrast, setBrightness, setContrast }) {
   return (
     <Box sx={{ width: imageBoxSize - 60, mb: 1 }}>
