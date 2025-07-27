@@ -143,7 +143,10 @@ const StartTask = ({ token: propToken }) => {
             <Paper elevation={8} sx={{ p: 5, minHeight: 300, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <Box>
                 <Typography variant="h5" gutterBottom>
-                  Low Resolution Folder
+                  High Resolution Image Folder
+                </Typography>
+                <Typography variant="body2" sx={{ fontSize: '0.75rem', mt: -1 }}>
+                  -- including "2.4um TIFF files" and "scan settings.txt"
                 </Typography>
                 <input
                   type="file"
@@ -169,7 +172,10 @@ const StartTask = ({ token: propToken }) => {
             <Paper elevation={8} sx={{ p: 5, minHeight: 300, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <Box>
                 <Typography variant="h5" gutterBottom>
-                  High Resolution Folder
+                  Low Resolution Image Folder
+                </Typography>
+                <Typography variant="body2" sx={{ fontSize: '0.75rem', mt: -1 }}>
+                  -- including "10um TIFF files" and "scan settings.txt"
                 </Typography>
                 <input
                   type="file"
