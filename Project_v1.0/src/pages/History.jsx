@@ -11,21 +11,17 @@ import axios from 'axios';
 const History = ({ token: propToken, setToken }) => {
   const navigate = useNavigate();
 
-  // 令牌与头像
   const [tokenState, setTokenState] = useState(() => propToken || localStorage.getItem('token') || '');
   const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
-
   const [historyData, setHistoryData] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // ✅ 登出后跳转回 login
   useEffect(() => {
     if (!tokenState) {
       navigate('/login');
     }
   }, [tokenState, navigate]);
 
-  // 获取头像
   useEffect(() => {
     if (!tokenState) return;
     axios.get('/api/profile', {
@@ -37,7 +33,6 @@ const History = ({ token: propToken, setToken }) => {
     }).catch(console.error);
   }, [tokenState]);
 
-  // 获取历史数据
   useEffect(() => {
     if (!tokenState) return;
     setLoading(true);
@@ -55,10 +50,10 @@ const History = ({ token: propToken, setToken }) => {
       });
   }, [tokenState]);
 
-  // 只做条件跳转
+  // 这里是自动跳转的逻辑
   const handleReuseModel = (item) => {
     if (item.preprocess_status === 'preprocessed') {
-      navigate(`/TrainAndInfer?history_id=${item.history_id}`);
+      navigate(`/preprocess?history_id=${item.history_id}`);
     } else {
       navigate(`/preview?history_id=${item.history_id}`);
     }
@@ -66,7 +61,6 @@ const History = ({ token: propToken, setToken }) => {
 
   return (
     <Box>
-      {/* 顶部导航栏 */}
       <AppBar position="static" sx={{ bgcolor: '#333' }}>
         <Toolbar>
           <Box
@@ -91,15 +85,14 @@ const History = ({ token: propToken, setToken }) => {
             />
             {tokenState && (
               <Logout token={tokenState} setToken={t => {
-                setTokenState(t);  // 同时更新本地 state
-                setToken(t);       // 也更新父组件
+                setTokenState(t);
+                setToken(t);
               }} />
             )}
           </Box>
         </Toolbar>
       </AppBar>
 
-      {/* 内容区域 */}
       <Container maxWidth="md" sx={{ mt: 6 }}>
         <Typography variant="h4" align="center" gutterBottom>
           Training History
