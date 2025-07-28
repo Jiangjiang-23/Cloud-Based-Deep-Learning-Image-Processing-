@@ -143,16 +143,23 @@ export default function Preprocess({ token: propToken, setToken }) {
         <Typography variant="h4" fontWeight={700} gutterBottom>
           Preprocessing
         </Typography>
+        <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
+          {/* Statement for registration function, help user get it clear *** 28 JUL 6:05am */}
+          This step performs image registration preprocessing, aligning high-resolution and low-resolution scan volumes for further training and inference.
+          (Includes normalization, center slice extraction, threshold-based ROI detection, circle fitting, voxel-space alignment, and 3D cube cropping.)
+        </Typography>
       </Container>
 
       {/* 图片框区域，整体居中 */}
       <Container maxWidth="lg" sx={{ mt: 2, mb: 0 }}>
         <Grid container spacing={5} justifyContent="center" alignItems="stretch">
           <Grid item xs={12} md={6} lg={5}>
-            <ImageBox title="Low Resolution" images={lrImages} idx={idxLR} setIdx={setIdxLR} />
+            {/* Debug: Low, High concepts! *** 28 JUL 1:05am */}
+            <ImageBox title="High Resolution Image" images={lrImages} idx={idxLR} setIdx={setIdxLR} />
           </Grid>
           <Grid item xs={12} md={6} lg={5}>
-            <ImageBox title="High Resolution" images={hrImages} idx={idxHR} setIdx={setIdxHR} />
+            {/* Debug: Low, High concepts! *** 28 JUL 1:05am */}
+            <ImageBox title="Low Resolution Image" images={hrImages} idx={idxHR} setIdx={setIdxHR} />
           </Grid>
         </Grid>
       </Container>

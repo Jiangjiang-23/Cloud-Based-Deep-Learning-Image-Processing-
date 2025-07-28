@@ -86,6 +86,28 @@ const AdminPanel = () => {
     }
   };
 
+  // Unban user
+  const handleUnban = async (id) => {
+    try {
+      await axios.put(`${API_BASE}/users/${id}`, { banned: false });
+      showSnackbar("User unbanned", "success");
+      fetchUsers();
+    } catch {
+      showSnackbar("Unban failed", "error");
+    }
+  };
+
+  // Confirm unban
+  const performUnban = async (id) => {
+    try {
+      await axios.put(`${API_BASE}/users/${id}`, { banned: false });
+      showSnackbar("User unbanned", "success");
+      fetchUsers();
+    } catch {
+      showSnackbar("Unban failed", "error");
+    }
+  };
+
   // Fetch history
   const fetchHistory = async () => {
     try {
@@ -138,15 +160,28 @@ const AdminPanel = () => {
           >
             Delete
           </Button>
-          <Button
-            color="warning"
-            size="small"
-            variant="outlined"
-            onClick={() => setConfirmDialog({ open: true, action: "ban", userId: params.row._id })}
-            sx={{ ml: 1 }}
-          >
-            Ban
-          </Button>
+          {!params.row.banned && (
+            <Button
+              color="warning"
+              size="small"
+              variant="outlined"
+              onClick={() => setConfirmDialog({ open: true, action: "ban", userId: params.row._id })}
+              sx={{ ml: 1 }}
+            >
+              Ban
+            </Button>
+          )}
+          {params.row.banned && (
+            <Button
+              color="success"
+              size="small"
+              variant="outlined"
+              onClick={() => setConfirmDialog({ open: true, action: "unban", userId: params.row._id })}
+              sx={{ ml: 1 }}
+            >
+              Unban
+            </Button>
+          )}
         </Box>
       ),
     },
@@ -277,8 +312,10 @@ const AdminPanel = () => {
             Are you sure you want to
             {confirmDialog.action === "delete" && " delete this user?"}
             {confirmDialog.action === "ban" && " ban this user?"}
+            {confirmDialog.action === "unban" && " unban this user?"}
             {confirmDialog.action === "bulk-delete" && " delete these users?"}
             {confirmDialog.action === "bulk-ban" && " ban these users?"}
+            {confirmDialog.action === "bulk-unban" && " unban these users?"}
           </Typography>
           <Box sx={{ mt: 2, display: "flex", justifyContent: "flex-end", gap: 2 }}>
             <Button
@@ -298,10 +335,14 @@ const AdminPanel = () => {
                   await performDelete(ids);
                 } else if (confirmDialog.action === "ban") {
                   await performBan(ids);
+                } else if (confirmDialog.action === "unban") {
+                  await performUnban(ids);
                 } else if (confirmDialog.action === "bulk-delete") {
                   for (const id of ids) await performDelete(id);
                 } else if (confirmDialog.action === "bulk-ban") {
                   for (const id of ids) await performBan(id);
+                } else if (confirmDialog.action === "bulk-unban") {
+                  for (const id of ids) await performUnban(id);
                 }
 
                 setConfirmDialog({ open: false, action: null, userId: null });

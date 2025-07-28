@@ -112,7 +112,8 @@ export default function Preview({ token: propToken, setToken }) {
         </Typography>
         <Grid container spacing={7} justifyContent="center" sx={{ mb: 5 }}>
           <ImagePanel
-            title="Low Resolution"
+            // Debug: Low, High concepts! *** 28 JUL 1:05am
+            title="High Resolution Image (2.4 um ROI)"
             images={lrImages}
             idx={idxLR}
             setIdx={setIdxLR}
@@ -122,7 +123,8 @@ export default function Preview({ token: propToken, setToken }) {
             setContrast={setCLR}
           />
           <ImagePanel
-            title="High Resolution"
+            // Debug: Low, High concepts! *** 28 JUL 1:05am
+            title="Low Resolution Image (10 um Full Scan)"
             images={hrImages}
             idx={idxHR}
             setIdx={setIdxHR}
