@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Box, Button, Typography, Container, Grid,
   AppBar, Toolbar, Avatar, Paper, Slider
@@ -29,6 +29,64 @@ function extractScanNumber(url = "") {
   const match = url.match(/_(\d{6})\.tif$/i);
   if (match) return match[1];
   return url.split('/').pop() || "";
+}
+
+function RegistrationPreviewPanel({ title, slicesCount }) {
+  const [axis, setAxis] = useState('z');
+  const [idx, setIdx] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(true);
+
+  const sampleIndices = useMemo(() => {
+    const step = Math.ceil(slicesCount / 10);
+    const result = [];
+    for (let i = step; i <= slicesCount; i += step) {
+      result.push(i - 1);
+    }
+    return result;
+  }, [slicesCount]);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    const timer = setInterval(() => {
+      setIdx(prev => (prev + 1) % sampleIndices.length);
+    }, 800);
+    return () => clearInterval(timer);
+  }, [sampleIndices, isPlaying]);
+
+  return (
+    <Grid item xs={12} md={6}>
+      <Paper sx={paperStyle}>
+        <Typography sx={titleStyle}>{title}</Typography>
+        <Box sx={canvasStyle}>
+          <Box sx={blankBox}>
+            <Typography color="white">Slice #{sampleIndices[idx] + 1} - Axis: {axis.toUpperCase()}</Typography>
+            {/* Replace below with actual image rendering */}
+          </Box>
+        </Box>
+        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1 }}>
+          {['x', 'y', 'z'].map(ax => (
+            <Button key={ax} variant={axis === ax ? 'contained' : 'outlined'}
+              size="small" onClick={() => setAxis(ax)}
+              sx={{ mx: 1 }}>
+              {ax.toUpperCase()} Axis
+            </Button>
+          ))}
+        </Box>
+        <Slider
+          sx={slider}
+          value={idx}
+          min={0}
+          max={sampleIndices.length - 1}
+          step={1}
+          marks={sampleIndices.map((_, i) => ({ value: i, label: `${sampleIndices[i] + 1}` }))}
+          onChange={(_, v) => {
+            setIsPlaying(false);
+            setIdx(v);
+          }}
+        />
+      </Paper>
+    </Grid>
+  );
 }
 
 export default function Preview({ token: propToken, setToken }) {
@@ -112,8 +170,8 @@ export default function Preview({ token: propToken, setToken }) {
         </Typography>
         <Grid container spacing={7} justifyContent="center" sx={{ mb: 5 }}>
           <ImagePanel
-            // Debug: Low, High concepts! *** 28 JUL 1:05am
-            title="High Resolution Image (2.4 um ROI)"
+            // Low, High concepts *** 28 JUL 1:05am
+            title="Low Resolution Image"
             images={lrImages}
             idx={idxLR}
             setIdx={setIdxLR}
@@ -123,8 +181,8 @@ export default function Preview({ token: propToken, setToken }) {
             setContrast={setCLR}
           />
           <ImagePanel
-            // Debug: Low, High concepts! *** 28 JUL 1:05am
-            title="Low Resolution Image (10 um Full Scan)"
+            // Low, High concepts *** 28 JUL 1:05am
+            title="High Resolution Image"
             images={hrImages}
             idx={idxHR}
             setIdx={setIdxHR}
@@ -134,21 +192,23 @@ export default function Preview({ token: propToken, setToken }) {
             setContrast={setCHR}
           />
         </Grid>
-        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 6 }}>
-          <Button
-            variant="contained"
-            size="large"
-            sx={goBtn}
-            onClick={() => navigate('/preprocess?history_id=' + historyId)}
-            disabled={!historyId}
-          >
-            GO TO PREPROCESS
-          </Button>
-        </Box>
+
+      </Container>
+
+      <Container maxWidth="xl" sx={{ mt: 6, mb: 10, display: 'flex', justifyContent: 'center' }}>
+        <Button
+          variant="contained"
+          size="large"
+          sx={goBtn}
+          onClick={() => navigate('/preprocess?history_id=' + historyId)}
+          disabled={!historyId}
+        >
+          GO TO PREPROCESS
+        </Button>
       </Container>
     </Box>
   );
-}
+} 
 
 // 图片面板，图片下方显示编号
 function ImagePanel ({
@@ -225,4 +285,3 @@ const blankBox = { width: '100%', height: '100%', bgcolor: '#222' };
 const noTiff   = { position: 'absolute', left: 24, top: 24, color: 'text.secondary' };
 const slider   = { width: imageBoxSize - 60, mb: 1 };
 const goBtn    = { px: 5, py: 1.5, fontWeight: 700, fontSize: 18, letterSpacing: 2, boxShadow: 5 };
-
