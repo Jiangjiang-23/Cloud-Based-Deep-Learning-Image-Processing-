@@ -1,160 +1,159 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Container, Typography, Box, Paper, LinearProgress, Grid, Button,
   AppBar, Toolbar, Avatar
 } from '@mui/material';
-import UploadFileIcon from '@mui/icons-material/UploadFile';
-import FolderOpenIcon from '@mui/icons-material/FolderOpen';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Logout from '../pages/Logout.jsx';
+import SparkMD5 from 'spark-md5';
 
-const StartTask = ({ token: propToken }) => {
+
+axios.defaults.headers.common.Authorization =
+  `Bearer ${localStorage.getItem('token') || ''}`;
+
+const CHUNK_SIZE = 50 * 1024 * 1024; 
+
+export default function StartTask({ token: propToken }) {
   const navigate = useNavigate();
-  const lrInputRef = useRef();
-  const hrInputRef = useRef();
 
-  const [tokenState, setTokenState] = useState(() => propToken || localStorage.getItem('token') || '');
+  const [tokenState, setTokenState] = useState(
+    propToken || localStorage.getItem('token') || ''
+  );
   const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
+
   const [lrFiles, setLrFiles] = useState(null);
   const [hrFiles, setHrFiles] = useState(null);
+
   const [lrProgress, setLrProgress] = useState(0);
   const [hrProgress, setHrProgress] = useState(0);
-  const [lrFolderName, setLrFolderName] = useState('');
-  const [hrFolderName, setHrFolderName] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
 
+  const [lrFolder, setLrFolder] = useState('');
+  const [hrFolder, setHrFolder] = useState('');
+
+  /* =============== 鉴权及头像 =============== */
   useEffect(() => {
-    if (!tokenState) {
-      navigate('/login');
-    }
+    if (!tokenState) return navigate('/login');
+    axios.defaults.headers.common.Authorization = `Bearer ${tokenState}`;
   }, [tokenState, navigate]);
 
   useEffect(() => {
-    const fetchAvatar = async () => {
+    (async () => {
+      if (!tokenState) return;
       try {
-        const res = await axios.get('/api/profile', {
-          headers: { Authorization: `Bearer ${tokenState}` }
-        });
-        const avatarUrl = res.data.avatarUrl || '';
-        setAvatar(avatarUrl);
-        localStorage.setItem('avatar', avatarUrl);
-      } catch (err) {
-        console.error("Failed to fetch avatar:", err);
+        const { data } = await axios.get('/api/profile');
+        setAvatar(data.avatarUrl || '');
+        localStorage.setItem('avatar', data.avatarUrl || '');
+      } catch (e) {
+        console.error('fetch avatar failed', e);
       }
-    };
-    if (tokenState) fetchAvatar();
+    })();
   }, [tokenState]);
 
-  const extractFolderName = (files) => {
-    if (!files || files.length === 0) return '';
-    const fullPath = files[0].webkitRelativePath || files[0].name;
-    const parts = fullPath.split('/');
-    return parts.length > 1 ? parts[0] : files.length + ' files';
+
+  const getTopFolder = (files) =>
+    files?.[0]?.webkitRelativePath?.split('/')?.[0] || files?.[0]?.name || '';
+
+  const computeMD5 = (file) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      const spark = new SparkMD5.ArrayBuffer();
+      let current = 0;
+      const chunks = Math.ceil(file.size / CHUNK_SIZE);
+
+      reader.onload = (e) => {
+        spark.append(e.target.result);
+        current++;
+        current < chunks ? loadNext() : resolve(spark.end());
+      };
+      reader.onerror = reject;
+
+      const loadNext = () => {
+        const start = current * CHUNK_SIZE;
+        const end = Math.min(file.size, start + CHUNK_SIZE);
+        reader.readAsArrayBuffer(file.slice(start, end));
+      };
+      loadNext();
+    });
+
+  const createHistory = async () => {
+    const { data } = await axios.post('/api/new-history');
+    return data.history_id;
   };
 
-  const uploadAllFiles = async (lrFiles, hrFiles) => {
-    const formData = new FormData();
-    if (lrFiles) for (let file of lrFiles) formData.append('lr', file);
-    if (hrFiles) for (let file of hrFiles) formData.append('hr', file);
+  const uploadFile = async (file, folderType, historyId, setProgress) => {
+    const total = Math.ceil(file.size / CHUNK_SIZE);
+    const fileId = `${folderType}-${file.name}-${Date.now()}`;
+    const md5 = await computeMD5(file);
 
+    for (let idx = 0; idx < total; idx++) {
+      const chunk = file.slice(idx * CHUNK_SIZE, Math.min(file.size, (idx + 1) * CHUNK_SIZE));
+      const fd = new FormData();
+      fd.append('historyId', historyId);
+      fd.append('fileId', fileId);
+      fd.append('fileName', file.name);
+      fd.append('folderType', folderType);
+      fd.append('chunkIndex', String(idx));
+      fd.append('chunk', chunk);
+      if (idx === total - 1) fd.append('md5', md5);
+
+      await axios.post('/api/upload-chunk', fd);
+      setProgress(Math.round(((idx + 1) / total) * 100));
+    }
+
+    await axios.post('/api/merge-chunks', {
+      historyId,
+      fileId,
+      fileName: file.name,
+      folderType,
+      md5
+    });
+  };
+
+  const uploadAll = async () => {
     try {
-      const res = await axios.post('/api/upload', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-          Authorization: `Bearer ${tokenState}`
-        },
-        onUploadProgress: (event) => {
-          const percent = Math.round((event.loaded * 100) / event.total);
-          setLrProgress(percent);
-          setHrProgress(percent);
-        }
-      });
-      const historyId = res.data.history_id;
-      alert('Upload successful!');
-      setIsUploading(false);
+      const historyId = await createHistory();
+      for (const f of lrFiles) await uploadFile(f, 'lr', historyId, setLrProgress);
+      for (const f of hrFiles) await uploadFile(f, 'hr', historyId, setHrProgress);
+      alert('Upload finished!');
       navigate(`/preview?history_id=${historyId}`);
-    } catch (err) {
-      alert('Upload failed.');
-      setIsUploading(false);
+    } catch (e) {
+      console.error(e);
+      alert('Upload failed');
       setLrProgress(0);
       setHrProgress(0);
-      console.error('Upload error:', err);
     }
   };
 
   const handleLrChange = (e) => {
-    const files = e.target.files;
-    setLrFiles(files);
-    setLrFolderName(extractFolderName(files));
+    setLrFiles(e.target.files);
+    setLrFolder(getTopFolder(e.target.files));
     setLrProgress(0);
   };
-
   const handleHrChange = (e) => {
-    const files = e.target.files;
-    setHrFiles(files);
-    setHrFolderName(extractFolderName(files));
+    setHrFiles(e.target.files);
+    setHrFolder(getTopFolder(e.target.files));
     setHrProgress(0);
   };
-
-  const handleStartUpload = async () => {
-    if (!lrFiles || !hrFiles) {
-      alert('Please select both LR and HR folders before uploading.');
-      return;
-    }
-    setLrProgress(0);
-    setHrProgress(0);
-    setIsUploading(true);
-    await uploadAllFiles(lrFiles, hrFiles);
+  const startUpload = () => {
+    if (!lrFiles || !hrFiles) return alert('请同时选择 LR 和 HR 文件夹');
+    uploadAll();
   };
 
-  // 样式变量
-  const uploadBtnStyle = {
-    width: '100%',
-    bgcolor: '#1976d2',
-    color: '#fff',
-    px: 2.5, py: 1.3,
-    fontWeight: 700,
-    borderRadius: 2.5,
-    letterSpacing: 1.2,
-    boxShadow: 2,
-    mb: 1.5,
-    '&:hover': { bgcolor: '#1565c0' },
-    justifyContent: 'center',
-    gap: 1.2
-  };
-  const folderNameStyle = {
-    textAlign: 'center',
-    fontWeight: 600,
-    color: lrFolderName ? '#388e3c' : '#888',
-    mt: 1, fontSize: 17, letterSpacing: 1
-  };
-
+  /* =============== UI =============== */
   return (
     <Box>
       <AppBar position="static" sx={{ bgcolor: '#333' }}>
         <Toolbar>
-          <Box
-            sx={{ flexGrow: 1, cursor: 'pointer' }}
-            onClick={() => navigate('/dashboard')}
-            role="button"
-            tabIndex={0}
-            onKeyPress={e => {
-              if (e.key === 'Enter' || e.key === ' ') navigate('/dashboard');
-            }}
-          >
+          <Box sx={{ flexGrow: 1, cursor: 'pointer' }} onClick={() => navigate('/dashboard')}>
             <Typography variant="h6" sx={{ fontWeight: 'bold', userSelect: 'none' }}>
               Dashboard
             </Typography>
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Avatar
-              alt="User Avatar"
               src={avatar || undefined}
-              sx={{
-                cursor: 'pointer',
-                bgcolor: avatar ? 'transparent' : '#eee'
-              }}
+              sx={{ cursor: 'pointer', bgcolor: avatar ? 'transparent' : '#eee' }}
               onClick={() => navigate('/profile')}
             />
             {tokenState && <Logout token={tokenState} setToken={setTokenState} />}
@@ -166,98 +165,35 @@ const StartTask = ({ token: propToken }) => {
         <Typography variant="h3" align="center" gutterBottom>
           Upload TIFF Folders
         </Typography>
-        <Typography variant="body2" align="center" sx={{ display: 'block', mt: -2, mb: 4, color: 'text.secondary' }}>
-          • includes "TIFF files" and "scan settings.txt"
-        </Typography>
-        <Grid container spacing={6} justifyContent="center" alignItems="stretch" sx={{ mt: 6 }}>
-          {/* Low Resolution */}
-          <Grid item xs={12} md={5}>
-            <Paper elevation={8} sx={{ p: 5, minHeight: 310, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <Typography variant="h5" gutterBottom>
-                Low Resolution Folder
-              </Typography>
-              <Typography variant="body2" sx={{ fontSize: '0.75rem', mt: -1 }}>
-                -- including "10um TIFF files" and "scan settings.txt"
-              </Typography>
-              <Button
-                variant="contained"
-                sx={uploadBtnStyle}
-                startIcon={<FolderOpenIcon />}
-                component="span"
-                disabled={isUploading}
-                onClick={() => lrInputRef.current && lrInputRef.current.click()}
-              >
-                {lrFolderName ? "Change Folder" : "Select Folder"}
-              </Button>
-              <input
-                ref={lrInputRef}
-                type="file"
-                webkitdirectory="true"
-                directory=""
-                multiple
-                onChange={handleLrChange}
-                style={{ display: 'none' }}
-                disabled={isUploading}
-              />
-              <Typography sx={folderNameStyle}>
-                {lrFolderName || 'No folder selected'}
-              </Typography>
-              {isUploading && (
-                <Box sx={{ mt: 2 }}>
-                  <Typography variant="body2" sx={{ mb: 1 }}>
-                    Processing
-                  </Typography>
-                  <LinearProgress variant="determinate" value={lrProgress} />
-                </Box>
-              )}
-            </Paper>
-          </Grid>
 
-          {/* High Resolution */}
-          <Grid item xs={12} md={5}>
-            <Paper elevation={8} sx={{ p: 5, minHeight: 310, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <Typography variant="h5" gutterBottom>
-                High Resolution Image Folder
-              </Typography>
-              <Typography variant="body2" sx={{ fontSize: '0.75rem', mt: -1 }}>
-                -- including "2.4um TIFF files" and "scan settings.txt"
-              </Typography>
-              <Button
-                variant="contained"
-                sx={uploadBtnStyle}
-                startIcon={<FolderOpenIcon />}
-                component="span"
-                disabled={isUploading}
-                onClick={() => hrInputRef.current && hrInputRef.current.click()}
-              >
-                {hrFolderName ? "Change Folder" : "Select Folder"}
-              </Button>
-              <input
-                ref={hrInputRef}
-                type="file"
-                webkitdirectory="true"
-                directory=""
-                multiple
-                onChange={handleHrChange}
-                style={{ display: 'none' }}
-                disabled={isUploading}
-              />
-              <Typography sx={{
-                ...folderNameStyle,
-                color: hrFolderName ? '#388e3c' : '#888'
-              }}>
-                {hrFolderName || 'No folder selected'}
-              </Typography>
-              {isUploading && (
-                <Box sx={{ mt: 2 }}>
-                  <Typography variant="body2" sx={{ mb: 1 }}>
-                    Processing
+        <Grid container spacing={6} justifyContent="center" sx={{ mt: 6 }}>
+          {[
+            { title: 'Low Resolution Folder', files: lrFiles, folder: lrFolder, onChange: handleLrChange, progress: lrProgress },
+            { title: 'High Resolution Folder', files: hrFiles, folder: hrFolder, onChange: handleHrChange, progress: hrProgress }
+          ].map(({ title, folder, onChange, progress }, i) => (
+            <Grid item xs={12} md={5} key={i}>
+              <Paper elevation={8} sx={{ p: 5, minHeight: 300, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                <Box>
+                  <Typography variant="h5" gutterBottom>{title}</Typography>
+                  <input
+                    key={title}                
+                    type="file"
+                    webkitdirectory="true"
+                    directory=""
+                    multiple
+                    onChange={onChange}
+                  />
+                  <Typography variant="body1" sx={{ mt: 2 }}>
+                    {folder || 'No folder selected'}
                   </Typography>
-                  <LinearProgress variant="determinate" value={hrProgress} />
                 </Box>
-              )}
-            </Paper>
-          </Grid>
+                <Box sx={{ mt: 2 }}>
+                  <Typography variant="body2" sx={{ mb: 1 }}>Upload Progress</Typography>
+                  <LinearProgress variant="determinate" value={progress} />
+                </Box>
+              </Paper>
+            </Grid>
+          ))}
         </Grid>
 
         <Box display="flex" justifyContent="center" gap={4} mt={8}>
@@ -265,19 +201,16 @@ const StartTask = ({ token: propToken }) => {
             variant="contained"
             size="large"
             sx={{ px: 6, py: 1.8, fontSize: '1.2rem' }}
-            onClick={handleStartUpload}
-            disabled={isUploading}
-            startIcon={<UploadFileIcon />}
+            onClick={startUpload}
+            disabled={!lrFiles || !hrFiles}
           >
-            {isUploading ? "Uploading..." : "UPLOAD FILES"}
+            UPLOAD FILES
           </Button>
-
           <Button
             variant="outlined"
             size="large"
             sx={{ px: 6, py: 1.8, fontSize: '1.2rem', borderWidth: 2 }}
             onClick={() => navigate('/history')}
-            disabled={isUploading}
           >
             View History
           </Button>
@@ -285,6 +218,4 @@ const StartTask = ({ token: propToken }) => {
       </Container>
     </Box>
   );
-};
-
-export default StartTask;
+}
