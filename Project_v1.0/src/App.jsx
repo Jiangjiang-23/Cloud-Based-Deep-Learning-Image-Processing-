@@ -14,6 +14,9 @@ import Preprocess from './pages/Preprocess.jsx';
 import Output from './pages/Ouput.jsx';
 import ForgetPassword from './pages/ForgetPassword.jsx';
 import AdminPanel from "./pages/Admin.jsx"; // AddImport AdminPanel
+import TrainingOptions from './pages/TrainingOptions.jsx'
+import TrainingStage1 from './pages/TrainingStage1.jsx';
+import TrainingStage2 from './pages/TrainingStage2.jsx';
 
 // import EditPresentation from './pages/editPresentation.jsx'; // go to the edit presentation page
 // import PresentationPreview from './pages/presentationPreview.jsx';// go to the presentation page
@@ -61,6 +64,9 @@ function App() {
         <Route path="/ForgetPassword" element={<ForgetPassword />} />
         <Route path="/admin" element={<AdminPanel />} /> {/* Admin route */}
 
+        <Route path='/TrainingOptions' element={<TrainingOptions setToken={setToken} />} />
+        <Route path='/TrainingStage1' element={<TrainingStage1 setToken={setToken} />} />
+        <Route path='/TrainingStage2' element={<TrainingStage2 setToken={setToken} />} />
         {/* For the url */}
         {/* <Route 
           path="/presentation/:id/slide/:slideNumber" 
