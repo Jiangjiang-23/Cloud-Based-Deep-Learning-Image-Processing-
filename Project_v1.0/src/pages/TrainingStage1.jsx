@@ -1,6 +1,3 @@
-// src/pages/TrainingStage1.jsx
-// 逻辑与 Stage2 对齐：页面加载即开始训练；STOP 后才能 NEXT；STOP / CONTINUE 状态互斥
-
 import React, { useEffect, useRef, useState } from "react";
 import {
   AppBar,
@@ -20,7 +17,6 @@ function TrainingStage1({ token: propToken, setToken }) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  /* ------------------------- Auth ------------------------- */
   const [token] = useState(() => propToken || localStorage.getItem("token") || "");
   const [avatar, setAvatar] = useState(localStorage.getItem("avatar") || "");
   const historyId = new URLSearchParams(location.search).get("history_id") || "";
@@ -28,9 +24,9 @@ function TrainingStage1({ token: propToken, setToken }) {
   useEffect(() => {
     const fetchAvatar = async () => {
       try {
-        const res = await axios.get("/api/profile", { headers: { Authorization: `Bearer ${token}` } });
-        setAvatar(res.data.avatarUrl || "");
-        localStorage.setItem("avatar", res.data.avatarUrl || "");
+        const { data } = await axios.get("/api/profile", { headers: { Authorization: `Bearer ${token}` } });
+        setAvatar(data.avatarUrl || "");
+        localStorage.setItem("avatar", data.avatarUrl || "");
       } catch (err) {
         console.error("Failed to fetch avatar", err);
       }
@@ -38,7 +34,6 @@ function TrainingStage1({ token: propToken, setToken }) {
     if (token) fetchAvatar();
   }, [token]);
 
-  /* --------------------- Training State -------------------- */
   const maxEpoch = 100;
   const [epoch, setEpoch] = useState(0);
   const [isRunning, setIsRunning] = useState(false);
@@ -85,11 +80,9 @@ function TrainingStage1({ token: propToken, setToken }) {
   };
 
   const handleNext = () => {
-    const target = historyId ? `/TrainingStage2?history_id=${historyId}` : "/TrainingStage2";
-    navigate(target);
+    navigate(historyId ? `/TrainingStage2?history_id=${historyId}` : "/TrainingStage2");
   };
 
-  /* --------------- Auto‑start training on mount -------------- */
   useEffect(() => {
     const initTraining = async () => {
       setIsRunning(true);
@@ -99,104 +92,49 @@ function TrainingStage1({ token: propToken, setToken }) {
     };
     initTraining();
     return () => clearInterval(timerRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* --------------------------- UI --------------------------- */
   return (
     <Box>
-      {/* 顶部导航栏 */}
       <AppBar position="static" sx={{ bgcolor: "#333" }}>
         <Toolbar>
-          <Button
-            onClick={() => navigate("/dashboard")}
-            sx={{ color: "white", fontWeight: "bold", textTransform: "none", fontSize: "1.2rem" }}
-          >
-            Dashboard
-          </Button>
+          <Button onClick={() => navigate("/dashboard")} sx={{ color: "white", fontWeight: "bold", textTransform: "none", fontSize: "1.2rem" }}>Dashboard</Button>
           <Box sx={{ flexGrow: 1 }} />
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Avatar
-              alt="User Avatar"
-              src={avatar || undefined}
-              sx={{ cursor: "pointer", bgcolor: avatar ? "transparent" : "#eee" }}
-              onClick={() => navigate("/profile")}
-            />
+            <Avatar alt="User Avatar" src={avatar || undefined} sx={{ cursor: "pointer", bgcolor: avatar ? "transparent" : "#eee" }} onClick={() => navigate("/profile")} />
             {token && <Logout token={token} setToken={setToken} />}
           </Box>
         </Toolbar>
       </AppBar>
 
-      {/* 主体内容 */}
       <Box sx={{ p: 4 }}>
-        {/* 标题 */}
         <Box sx={{ display: "flex", justifyContent: "center" }}>
-          <Typography variant="h4" fontWeight="bold" gutterBottom>
-            TrainingStage&nbsp;1
-          </Typography>
+          <Typography variant="h4" fontWeight="bold" gutterBottom>TrainingStage&nbsp;1</Typography>
         </Box>
 
-        {/* 三图块区域 */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", gap: 4, my: 4 }}>
-          {["LR", "SR", "HR"].map((label) => (
-            <Paper
-              key={label}
-              elevation={3}
-              sx={{
-                width: 500,
-                height: 400,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 18,
-                fontWeight: "bold",
-                color: "gray"
-              }}
-            >
-              {label}
-            </Paper>
+        {/* 1300×300 Preview */}
+        <Box sx={{ display: "flex", justifyContent: "center", my: 2 }}>
+          <Paper elevation={3} sx={{ width: 1300, maxWidth: "100%", height: 300, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, fontWeight: "bold", color: "gray" }}>Preview</Paper>
+        </Box>
+
+        {/* LR/SR/HR spaced */}
+        <Box sx={{ display: "flex", justifyContent: "space-between", width: 1300, maxWidth: "100%", mx: "auto", mb: 4 }}>
+          {['LR', 'SR', 'HR'].map((l) => (
+            <Typography key={l} variant="subtitle1" fontWeight="bold" color="text.secondary">{l}</Typography>
           ))}
         </Box>
 
-        {/* 进度条 */}
         <Box sx={{ mb: 3 }}>
-          <Typography variant="body1" gutterBottom>
-            Epoch Progress: {epoch} / {maxEpoch}
-          </Typography>
+          <Typography variant="body1" gutterBottom>Epoch Progress: {epoch} / {maxEpoch}</Typography>
           <LinearProgress variant="determinate" value={(epoch / maxEpoch) * 100} />
         </Box>
 
-        {/* 控制按钮 */}
         <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
-          <Box sx={{ display: "flex", justifyContent: "center", gap: 4 }}>
-            <Button
-              variant="contained"
-              color="warning"
-              sx={{ width: 160, height: 50, fontSize: "16px" }}
-              onClick={handleStop}
-              disabled={!isRunning}
-            >
-              STOP
-            </Button>
-            <Button
-              variant="contained"
-              color="primary"
-              sx={{ width: 160, height: 50, fontSize: "16px" }}
-              onClick={handleContinue}
-              disabled={isRunning || epoch >= maxEpoch}
-            >
-              CONTINUE
-            </Button>
+          <Box sx={{ display: "flex", gap: 4 }}>
+            <Button variant="contained" color="warning" sx={{ width: 160, height: 50, fontSize: 16 }} onClick={handleStop} disabled={!isRunning}>STOP</Button>
+            <Button variant="contained" color="primary" sx={{ width: 160, height: 50, fontSize: 16 }} onClick={handleContinue} disabled={isRunning || epoch >= maxEpoch}>CONTINUE</Button>
           </Box>
-          <Button
-            variant="contained"
-            color="primary"
-            sx={{ width: 200, height: 56, fontSize: "18px" }}
-            onClick={handleNext}
-            disabled={!isStopped}
-          >
-            NEXT
-          </Button>
+          <Button variant="contained" color="primary" sx={{ width: 200, height: 56, fontSize: 18 }} onClick={handleNext} disabled={!isStopped}>NEXT</Button>
         </Box>
       </Box>
     </Box>
