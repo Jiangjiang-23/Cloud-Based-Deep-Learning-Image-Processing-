@@ -1,0 +1,76 @@
+ScanID : 250304_003
+BatchID : 
+Project : 
+START
+date: 2025-03-04; time: 16:20:34
+
+STOP
+date: 2025-03-04; time: 19:02:31
+
+SCAN DURATION : 162 minutes
+COR : 650.990064
+VC : 1428.906463
+HC : 650.988726
+SDD : 500.000171
+SOD : 33.333390
+Voxel size : 10.000013
+Magnification : 14.999980
+
+Operator : admin
+Sample name : RA_Bent_CSIRO_10mm
+Sample owner : admin
+Application area : 
+Sample size : 0.000000 mm
+Comment : 
+Scanner name : CoreTOM UNSW
+Scanner type : CoreTOM NSRScanner S/N : 124-0046
+Acquila version : release_16x
+    release 164
+883d1e127ca40a02733b66aa7a5b13ac2cad810b
+
+
+X-ray tube : xraysource
+Tube voltage : 120.000000
+Tube power : 15.000000
+Vacuum level : 2.049777E-6
+Filter : 
+Focus mode : Microfocus
+Target current : 125.000000
+Filament status : OK
+Filament mode : 
+Output mode : Target power
+
+Camera : XRD4343_2856x2856
+Exposure time (ms) : 289.998700
+Number of averages : 2.000000
+Original pixel size : 0.150000
+Imaging mode : 1_HW1SW1LOW
+Binning value : 1
+Binned pixel size : 0.150000
+ROI (LTRB) : 789,12,2099,2867
+
+ver_obj : 814.895926 ; speed : 37.500000 ; acceleration : 125.000000
+mag_obj : 12.624390 ; speed : 40.000000 ; acceleration : 50.000000
+mag_det : 515.179687 ; speed : 40.000000 ; acceleration : 50.000000
+rot_obj : 0.000000 ; speed : 45.000000 ; acceleration : 45.000000
+PI_X : -0.334750 ; speed : 5.000000 ; acceleration : 4.000000
+PI_Y : 4.465875 ; speed : 5.000000 ; acceleration : 4.000000
+tra_obj : 17.118713 ; speed : 40.000000 ; acceleration : 20.000000
+tra_det : -3.807129 ; speed : 100.000000 ; acceleration : 100.000000
+ver_tube : 78.408068 ; speed : 37.500000 ; acceleration : 125.000000
+ver_det : 186.238115 ; speed : 37.500000 ; acceleration : 125.000000
+tra_det2 : -21.714111 ; speed : 20.000000 ; acceleration : 20.000000
+
+Script summary:
+
+scan type:
+smooth scan
+# projections: 1965
+Start angle : 0.000000
+Last angle : 360.000000
+# IO : 40
+# DI : 20
+legacy
+legacy
+pause before IO (s)5 seconds
+Axis for flat field movement : ver_obj
