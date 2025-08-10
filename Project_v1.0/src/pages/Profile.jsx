@@ -172,10 +172,10 @@ function Profile({ token: propToken, setToken }) {
             <ListItemIcon><DashboardIcon /></ListItemIcon>
             <ListItemText primary="Dashboard" />
           </ListItemButton>
-          <ListItemButton onClick={() => navigate('/accessibility')}>
+          {/* <ListItemButton onClick={() => navigate('/accessibility')}>
             <ListItemIcon><AccessibilityIcon /></ListItemIcon>
             <ListItemText primary="Accessibility" />
-          </ListItemButton>
+          </ListItemButton> */}
         </List>
       </Drawer>
 

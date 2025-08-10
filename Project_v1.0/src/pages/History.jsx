@@ -50,7 +50,6 @@ const History = ({ token: propToken, setToken }) => {
       });
   }, [tokenState]);
 
-  // 这里是自动跳转的逻辑
   const handleReuseModel = (item) => {
     if (item.preprocess_status === 'preprocessed') {
       navigate(`/preprocess?history_id=${item.history_id}`);
@@ -105,35 +104,36 @@ const History = ({ token: propToken, setToken }) => {
         ) : historyData.length === 0 ? (
           <Typography align="center" mt={4}>No training history found.</Typography>
         ) : (
-          <List>
-            {historyData.map((item, idx) => (
-              <React.Fragment key={item.history_id}>
-                <ListItem alignItems="flex-start" sx={{ flexDirection: 'column', alignItems: 'stretch' }}>
-                  <ListItemText
-                    primary={
-                      <span>
-                        <b>[{item.train_status || 'untrained'}]</b>
-                        <span style={{ marginLeft: 12, fontWeight: 400, color: '#888', fontSize: 17 }}>
-                          ID: {item.history_id} | Preprocess: {item.preprocess_status || 'unpreprocessed'}
-                        </span>
-                      </span>
-                    }
-                    secondary={item.createtime ? `Created: ${item.createtime}` : null}
-                  />
-                  <Box display="flex" justifyContent="flex-end" mt={1}>
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      onClick={() => handleReuseModel(item)}
-                    >
-                      USE THIS MODEL
-                    </Button>
+        <List>
+          {historyData.map((item, idx) => (
+            <React.Fragment key={item.history_id}>
+              <ListItem alignItems="flex-start">
+                <Box width="100%" display="flex" justifyContent="space-between" alignItems="flex-start">
+                  <Box>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>
+                      ID: {item.history_id} | Preprocess: {item.preprocess_status || 'unpreprocessed'}
+                    </Typography>
+                    {item.createtime && (
+                      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                        Created: {item.createtime}
+                      </Typography>
+                    )}
                   </Box>
-                </ListItem>
-                {idx < historyData.length - 1 && <Divider />}
-              </React.Fragment>
-            ))}
-          </List>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    onClick={() => handleReuseModel(item)}
+                    sx={{ ml: 2, whiteSpace: 'nowrap' }}
+                  >
+                    USE THIS MODEL
+                  </Button>
+                </Box>
+              </ListItem>
+              {idx < historyData.length - 1 && <Divider />}
+            </React.Fragment>
+          ))}
+        </List>
+
         )}
       </Container>
     </Box>

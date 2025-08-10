@@ -23,28 +23,67 @@ function InferParameter({ token: propToken, setToken }) {
   const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
   const [progress, setProgress] = useState(0);
 
-  // 拉取头像
+  // Available history list and selected history
+  const [histories, setHistories] = useState([]);
+  const [selectedHistory, setSelectedHistory] = useState('');
+
+  // Available Stage2 checkpoint files and selected file
+  const [checkpoints, setCheckpoints] = useState([]);
+  const [selectedCheckpoint, setSelectedCheckpoint] = useState('');
+
+  // Fetch user avatar
   useEffect(() => {
-    const fetchAvatar = async () => {
-      try {
-        const res = await axios.get('/api/profile', {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        const avatarUrl = res.data.avatarUrl || '';
-        setAvatar(avatarUrl);
-        localStorage.setItem('avatar', avatarUrl);
-      } catch (err) {
-        console.error("Failed to fetch avatar:", err);
-      }
-    };
-    if (token) fetchAvatar();
+    if (!token) return;
+    axios.get('/api/profile', {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    .then(res => {
+      const avatarUrl = res.data.avatarUrl || '';
+      setAvatar(avatarUrl);
+      localStorage.setItem('avatar', avatarUrl);
+    })
+    .catch(err => console.error('Failed to fetch avatar:', err));
   }, [token]);
 
-  // 模拟推理进度
+  // Fetch histories on mount
+  useEffect(() => {
+    if (!token) return;
+    axios.get('/api/history-list', {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    .then(res => setHistories(res.data.histories || []))
+    .catch(err => console.error('Failed to fetch histories:', err));
+  }, [token]);
+
+  // Fetch Stage2 checkpoints when history changes
+  useEffect(() => {
+    if (!token || !selectedHistory) {
+      setCheckpoints([]);
+      return;
+    }
+    axios.get('/api/list-checkpoints', {
+      headers: { Authorization: `Bearer ${token}` },
+      params: { history_id: selectedHistory }
+    })
+    .then(res => setCheckpoints(res.data.checkpoints || []))
+    .catch(err => console.error('Failed to fetch checkpoints:', err));
+  }, [token, selectedHistory]);
+
+  // Start Stage2 inference
   const handleStartInfer = () => {
     setProgress(0);
+    const epoch = parseInt(selectedCheckpoint.replace('.pt', ''), 10);
+    axios.post('/api/inference', {
+      stage: 'stage2',
+      history_id: selectedHistory,
+      checkpoint_epoch: epoch
+    }, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    .catch(err => console.error('Failed to start Stage2 inference:', err));
+
     const interval = setInterval(() => {
-      setProgress((prev) => {
+      setProgress(prev => {
         if (prev >= 100) {
           clearInterval(interval);
           return 100;
@@ -56,7 +95,6 @@ function InferParameter({ token: propToken, setToken }) {
 
   return (
     <Box>
-      {/* 顶部导航栏 */}
       <AppBar position="static" sx={{ bgcolor: '#333' }}>
         <Toolbar>
           <Button
@@ -86,42 +124,56 @@ function InferParameter({ token: propToken, setToken }) {
         </Toolbar>
       </AppBar>
 
-      {/* 主体内容区域 */}
       <Box sx={{ p: 4 }}>
         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
           <Typography variant="h4" fontWeight="bold" gutterBottom>
-            Infer Parameter
+            Infer Stage2 Parameters
           </Typography>
         </Box>
 
         <Box sx={{ maxWidth: 600, mx: 'auto' }}>
-          {/* 选择权重 */}
+          {/* Select history first */}
           <FormControl fullWidth sx={{ mb: 3 }}>
-            <InputLabel id="weight-label">Weight</InputLabel>
+            <InputLabel id="history-label">History</InputLabel>
             <Select
-              labelId="weight-label"
-              label="Weight"
-              defaultValue=""
+              labelId="history-label"
+              value={selectedHistory}
+              label="History"
+              onChange={e => setSelectedHistory(e.target.value)}
             >
-              <MenuItem value="option1">Option 1</MenuItem>
-              <MenuItem value="option2">Option 2</MenuItem>
+              {histories.map(h => (
+                <MenuItem key={h} value={h}>
+                  {h}
+                </MenuItem>
+              ))}
             </Select>
           </FormControl>
 
-          {/* 选择LR */}
+          {/* Then select Stage2 checkpoint file */}
           <FormControl fullWidth sx={{ mb: 3 }}>
-            <InputLabel id="lr-label">Select LR</InputLabel>
+            <InputLabel id="checkpoint-label">Stage2 Checkpoint</InputLabel>
             <Select
-              labelId="lr-label"
-              label="Select LR"
-              defaultValue=""
+              labelId="checkpoint-label"
+              value={selectedCheckpoint}
+              label="Stage2 Checkpoint"
+              onChange={e => setSelectedCheckpoint(e.target.value)}
+              disabled={!selectedHistory}
             >
-              <MenuItem value="lr1">LR 1</MenuItem>
-              <MenuItem value="lr2">LR 2</MenuItem>
+              {checkpoints.map(cp => (
+                <MenuItem key={cp} value={cp}>
+                  {cp}
+                </MenuItem>
+              ))}
             </Select>
           </FormControl>
 
-          {/* 容器 3 */}
+          {/* Show selected .pt file */}
+          {selectedCheckpoint && (
+            <Typography textAlign="center" sx={{ mb: 2 }}>
+              Selected file: {selectedCheckpoint}
+            </Typography>
+          )}
+
           <Paper
             elevation={2}
             sx={{
@@ -131,62 +183,61 @@ function InferParameter({ token: propToken, setToken }) {
               alignItems: 'center',
               justifyContent: 'center',
               color: 'gray',
-              fontWeight: 'bold',
+              fontWeight: 'bold'
             }}
           >
-            Placeholder for Container 3
+            Start Stage2 inference after selecting .pt file
           </Paper>
 
-          {/* 推理进度条 */}
           <Box sx={{ mb: 2 }}>
             <Typography textAlign="center" variant="body1" gutterBottom>
               Inference Progress: {progress}%
             </Typography>
             <LinearProgress variant="determinate" value={progress} />
           </Box>
-        </Box>
 
-        {/* 开始推理按钮 */}
-        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
-          <Button
-            variant="contained"
-            color="primary"
-            size="large"
-            sx={{
-              width: 220,
-              height: 56,
-              fontSize: '18px',
-              fontWeight: 'bold',
-            }}
-            onClick={handleStartInfer}
-          >
-            Start Infer
-          </Button>
-          <Button
-            variant="contained"
-            color="primary"
-            onClick={() => navigate('/TrainAndInfer')}
-            sx={{
-              width: 200,
-              height: 56,
-              fontSize: '18px',
-              fontWeight: 'bold',
-            }}
-          >
-            Back
-          </Button>
-          <Button variant="contained"
-            color="primary"
-            size="large"
-            sx={{
-              width: 220,
-              height: 56,
-              fontSize: '18px',
-              fontWeight: 'bold',
-            }} onClick={() => navigate('/output')}>
-            Continue
-          </Button>
-
+          <Box sx={{ display: 'flex', justifyContent: 'center', gap: 2 }}>
+            <Button
+              variant="contained"
+              size="large"
+              sx={{
+                width: 200,
+                height: 56,
+                fontSize: '18px',
+                fontWeight: 'bold'
+              }}
+              onClick={handleStartInfer}
+              disabled={!selectedHistory || !selectedCheckpoint}
+            >
+              Start Stage2 Inference
+            </Button>
+            <Button
+              variant="contained"
+              size="large"
+              sx={{
+                width: 200,
+                height: 56,
+                fontSize: '18px',
+                fontWeight: 'bold'
+              }}
+              onClick={() => navigate('/TrainAndInfer')}
+            >
+              Back
+            </Button>
+            <Button
+              variant="contained"
+              size="large"
+              sx={{
+                width: 200,
+                height: 56,
+                fontSize: '18px',
+                fontWeight: 'bold'
+              }}
+              onClick={() => navigate('/output')}
+            >
+              Continue
+            </Button>
+          </Box>
         </Box>
       </Box>
     </Box>

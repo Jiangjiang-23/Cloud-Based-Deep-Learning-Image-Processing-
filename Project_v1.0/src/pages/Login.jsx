@@ -38,10 +38,21 @@ export default function Login({ setTokenFn }) {
       .post('/api/login', { email, password })
       .then((response) => {
         const newToken = response.data.token;
+        const isAdmin = response.data.user?.is_admin;  // ✅ 兼容当前后端结构
+
         if (newToken) {
           localStorage.setItem('token', newToken);
           setTokenFn(newToken);
-          navigate('/dashboard');
+
+          // 可选：保存管理员状态
+          localStorage.setItem('is_admin', isAdmin);
+
+          // 跳转至对应页面
+          if (isAdmin) {
+            navigate('/admin');
+          } else {
+            navigate('/dashboard');
+          }
         } else {
           setError((prev) => ({ ...prev, login: 'Login failed. No token received.' }));
         }
