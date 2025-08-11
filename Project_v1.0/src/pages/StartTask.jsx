@@ -81,12 +81,12 @@ export default function StartTask({ token: propToken }) {
     return data.history_id;
   };
 
-  const uploadFile = async (file, folderType, historyId, setProgress) => {
-    const total = Math.ceil(file.size / CHUNK_SIZE);
+  const uploadFile = async (file, folderType, historyId, setProgress, fileIndex, totalFiles, totalSize, uploadedSize, onChunkComplete) => {
+    const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
     const fileId = `${folderType}-${file.name}-${Date.now()}`;
     const md5 = await computeMD5(file);
 
-    for (let idx = 0; idx < total; idx++) {
+    for (let idx = 0; idx < totalChunks; idx++) {
       const chunk = file.slice(idx * CHUNK_SIZE, Math.min(file.size, (idx + 1) * CHUNK_SIZE));
       const fd = new FormData();
       fd.append('historyId', historyId);
@@ -95,10 +95,22 @@ export default function StartTask({ token: propToken }) {
       fd.append('folderType', folderType);
       fd.append('chunkIndex', String(idx));
       fd.append('chunk', chunk);
-      if (idx === total - 1) fd.append('md5', md5);
+      if (idx === totalChunks - 1) fd.append('md5', md5);
 
       await axios.post('/api/upload-chunk', fd);
-      setProgress(Math.round(((idx + 1) / total) * 100));
+      
+      // Calculate progress based on actual bytes uploaded
+      const currentChunkSize = chunk.size;
+      const newUploadedSize = uploadedSize + currentChunkSize;
+      const progress = Math.round((newUploadedSize / totalSize) * 100);
+      
+      // Update progress more frequently for smoother animation
+      setProgress(progress);
+      
+      // Add a small delay to make progress visible
+      await new Promise(resolve => setTimeout(resolve, 50));
+      
+      onChunkComplete && onChunkComplete(newUploadedSize);
     }
 
     await axios.post('/api/merge-chunks', {
@@ -113,8 +125,56 @@ export default function StartTask({ token: propToken }) {
   const uploadAll = async () => {
     try {
       const historyId = await createHistory();
-      for (const f of lrFiles) await uploadFile(f, 'lr', historyId, setLrProgress);
-      for (const f of hrFiles) await uploadFile(f, 'hr', historyId, setHrProgress);
+      
+      // Reset progress before starting
+      setLrProgress(0);
+      setHrProgress(0);
+      
+      // Calculate total sizes for accurate progress tracking
+      const lrTotalSize = Array.from(lrFiles).reduce((sum, file) => sum + file.size, 0);
+      const hrTotalSize = Array.from(hrFiles).reduce((sum, file) => sum + file.size, 0);
+      
+      let lrUploadedSize = 0;
+      let hrUploadedSize = 0;
+      
+      // Upload LR files with progress tracking
+      for (let i = 0; i < lrFiles.length; i++) {
+        await uploadFile(
+          lrFiles[i], 
+          'lr', 
+          historyId, 
+          setLrProgress, 
+          i, 
+          lrFiles.length,
+          lrTotalSize,
+          lrUploadedSize,
+          (newUploadedSize) => {
+            lrUploadedSize = newUploadedSize;
+          }
+        );
+      }
+      
+      // Upload HR files with progress tracking
+      for (let i = 0; i < hrFiles.length; i++) {
+        await uploadFile(
+          hrFiles[i], 
+          'hr', 
+          historyId, 
+          setHrProgress, 
+          i, 
+          hrFiles.length,
+          hrTotalSize,
+          hrUploadedSize,
+          (newUploadedSize) => {
+            hrUploadedSize = newUploadedSize;
+          }
+        );
+      }
+      
+      // Ensure progress bars show 100% when complete
+      setLrProgress(100);
+      setHrProgress(100);
+      
       alert('Upload finished!');
       navigate(`/preview?history_id=${historyId}`);
     } catch (e) {
