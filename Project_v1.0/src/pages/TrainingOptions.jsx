@@ -16,7 +16,8 @@ import {
   MenuItem,
   Checkbox,
   FormControlLabel,
-  Paper
+  Paper,
+  Grid
 } from "@mui/material";
 import { useNavigate, useLocation } from "react-router-dom";
 import Logout from "./Logout.jsx";
@@ -229,17 +230,17 @@ function TrainingOptions({ token: propToken, setToken }) {
               />
             </Grid>
           </Grid>
-{/* 
+
           {/* Two‑column options */}
-          <Box sx={{ display: "flex", gap: 6, mt: 4, flexWrap: "wrap" }}>
+          {/* <Box sx={{ display: "flex", gap: 6, mt: 4, flexWrap: "wrap" }}> */}
             {/* Stage1 column */}
-            <Box sx={{ flex: "1 1 45%", minWidth: 300 }}>
+            {/* <Box sx={{ flex: "1 1 45%", minWidth: 300 }}>
               <Typography variant="h6" gutterBottom>Stage 1</Typography>
               {renderFields(stage1, changeStage(setStage1), false)}
-            </Box>
+            </Box> */}
 
             {/* Stage2 column */}
-            <Box sx={{ flex: "1 1 45%", minWidth: 300 }}>
+            {/* <Box sx={{ flex: "1 1 45%", minWidth: 300 }}>
               <Typography variant="h6" gutterBottom>Stage 2</Typography>
               {renderFields(stage2, changeStage(setStage2), !trainAll)}
 
@@ -250,6 +251,7 @@ function TrainingOptions({ token: propToken, setToken }) {
               />
             </Box>
           </Box> */}
+
 
           {/* Actions */}
           <Box sx={{ display: "flex", justifyContent: "center", gap: 2, mt: 6 }}>
