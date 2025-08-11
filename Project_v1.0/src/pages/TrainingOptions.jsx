@@ -52,25 +52,61 @@ function TrainingOptions({ token: propToken, setToken }) {
   const [stage2, setStage2] = useState(defaultsStage2);
   const [trainAll, setTrainAll] = useState(false); // false = 默认值且不可编辑
 
+  // /** ----------------------------------------- **/
+  // new added, modify the options choice
+  // --- Stage 1 / Stage 2 basic options ---
+  const [s1Epochs, setS1Epochs] = useState(100);
+  const [s1CropSize, setS1CropSize] = useState(64);
+  const [s1NumCrops, setS1NumCrops] = useState(2600);
+
+  const [s2Epochs, setS2Epochs] = useState(100);
+  const [s2CropSize, setS2CropSize] = useState(96);
+  const [s2NumCrops, setS2NumCrops] = useState(2600);
+  // /** ----------------------------------------- **/
+
   const changeStage = (setter) => (field) => (e) => {
     setter((prev) => ({ ...prev, [field]: e.target.value }));
   };
 
+  // /* -------------------- Submit -------------------- */
+  // const handleGo = async () => {
+  //   try {
+  //     // TODO: replace with real endpoint
+  //     /*
+  //     await axios.post(
+  //       "/api/train/options",
+  //       { stage1, stage2, trainAll, historyId },
+  //       { headers: { Authorization: `Bearer ${token}` } }
+  //     );
+  //     */
+  //     const target = historyId ? `/TrainingStage1?history_id=${historyId}` : "/TrainingStage1";
+  //     navigate(target);
+  //   } catch (err) {
+  //     console.error("Failed to submit training options", err);
+  //   }
+  // };
+
   /* -------------------- Submit -------------------- */
   const handleGo = async () => {
     try {
-      // TODO: replace with real endpoint
-      /*
-      await axios.post(
-        "/api/train/options",
-        { stage1, stage2, trainAll, historyId },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      */
-      const target = historyId ? `/TrainingStage1?history_id=${historyId}` : "/TrainingStage1";
+      const options = {
+        stage1: {
+          n_epochs: Number(s1Epochs),
+          crop_size: Number(s1CropSize),
+          num_crops: Number(s1NumCrops),
+        },
+        stage2: {
+          n_epochs: Number(s2Epochs),
+          crop_size: Number(s2CropSize),
+          num_crops: Number(s2NumCrops),
+        },
+      };
+      sessionStorage.setItem('trainOptions', JSON.stringify(options));
+
+      const target = historyId ? `/TrainingStage1?history_id=${historyId}` : '/TrainingStage1';
       navigate(target);
     } catch (err) {
-      console.error("Failed to submit training options", err);
+      console.error('Failed to submit training options', err);
     }
   };
 
@@ -134,6 +170,66 @@ function TrainingOptions({ token: propToken, setToken }) {
             Options
           </Typography>
 
+          <Grid container spacing={6}>
+            <Grid item xs={12} md={6}>
+              <Typography variant="h5" sx={{ mb: 2, fontWeight: 700 }}>Stage 1</Typography>
+
+              <TextField
+                label="Epochs"
+                type="number"
+                fullWidth
+                margin="normal"
+                value={s1Epochs}
+                onChange={e => setS1Epochs(parseInt(e.target.value || 0, 10))}
+              />
+              <TextField
+                label="Crop Size"
+                type="number"
+                fullWidth
+                margin="normal"
+                value={s1CropSize}
+                onChange={e => setS1CropSize(parseInt(e.target.value || 0, 10))}
+              />
+              <TextField
+                label="Num Crops"
+                type="number"
+                fullWidth
+                margin="normal"
+                value={s1NumCrops}
+                onChange={e => setS1NumCrops(parseInt(e.target.value || 0, 10))}
+              />
+            </Grid>
+
+            <Grid item xs={12} md={6}>
+              <Typography variant="h5" sx={{ mb: 2, fontWeight: 700 }}>Stage 2</Typography>
+
+              <TextField
+                label="Epochs"
+                type="number"
+                fullWidth
+                margin="normal"
+                value={s2Epochs}
+                onChange={e => setS2Epochs(parseInt(e.target.value || 0, 10))}
+              />
+              <TextField
+                label="Crop Size"
+                type="number"
+                fullWidth
+                margin="normal"
+                value={s2CropSize}
+                onChange={e => setS2CropSize(parseInt(e.target.value || 0, 10))}
+              />
+              <TextField
+                label="Num Crops"
+                type="number"
+                fullWidth
+                margin="normal"
+                value={s2NumCrops}
+                onChange={e => setS2NumCrops(parseInt(e.target.value || 0, 10))}
+              />
+            </Grid>
+          </Grid>
+{/* 
           {/* Two‑column options */}
           <Box sx={{ display: "flex", gap: 6, mt: 4, flexWrap: "wrap" }}>
             {/* Stage1 column */}
@@ -153,10 +249,19 @@ function TrainingOptions({ token: propToken, setToken }) {
                 label="Train all"
               />
             </Box>
-          </Box>
+          </Box> */}
 
-          {/* GO */}
-          <Box sx={{ display: "flex", justifyContent: "center", mt: 6 }}>
+          {/* Actions */}
+          <Box sx={{ display: "flex", justifyContent: "center", gap: 2, mt: 6 }}>
+            <Button
+              variant="outlined"
+              size="large"
+              onClick={() =>
+                navigate(historyId ? `/AdvancedTrainingOptions?history_id=${historyId}` : "/AdvancedTrainingOptions")
+              }
+            >
+              Advanced options
+            </Button>
             <Button variant="contained" color="primary" size="large" onClick={handleGo}>
               GO
             </Button>
