@@ -226,7 +226,7 @@ const AdminPanel = () => {
       </Box>
       
       
-      <Box sx={{ height: 400, my: 2 }}>
+      <Box sx={{ height: 700, my: 2 }}>
         
         <DataGrid
           rows={users}
