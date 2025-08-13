@@ -10,7 +10,6 @@ from torchvision.utils import save_image, make_grid
 
 import itertools
 import argparse
-# import os
 import numpy as np
 import random
 import sys
@@ -25,7 +24,6 @@ from models import ResnetGenerator, Discriminator
 
 # changed
 def _strip_module_and_cleanup(sd: dict) -> dict:
-    """去掉 'module.' 前缀，并移除不稳定的 BN 追踪键。"""
     out = {}
     for k, v in sd.items():
         if k.startswith("module."):
@@ -36,14 +34,8 @@ def _strip_module_and_cleanup(sd: dict) -> dict:
     return out
 
 def load_state_dict_flex(model: nn.Module, state_dict: dict, *, verbose: bool = True):
-    """无论保存时是否用了 DataParallel，都能把权重正确灌进来。"""
-    # 1) 先清理权重键名
     cleaned = _strip_module_and_cleanup(state_dict)
-
-    # 2) 如果 model 是 DataParallel，取“里层”裸模型来加载
     target = model.module if isinstance(model, nn.DataParallel) else model
-
-    # 3) 非严格加载，避免 BN buffer 等版本差异带来的噪音
     missing, unexpected = target.load_state_dict(cleaned, strict=False)
     if verbose:
         print(f"[load_state_dict_flex] missing={list(missing)}")
@@ -655,7 +647,6 @@ def train(opt, directories):
         #             'opt': vars(opt)
         #             }, checkpoint_path)
 
-        # 取“裸模型”（DP 时 .module，单卡时原模型）
         Gxz_to_save = netG_xz.module.state_dict() if isinstance(netG_xz, nn.DataParallel) else netG_xz.state_dict()
         Gxy_to_save = netG_xy.module.state_dict() if isinstance(netG_xy, nn.DataParallel) else netG_xy.state_dict()
         Dxz_to_save = netD_xz.module.state_dict() if isinstance(netD_xz, nn.DataParallel) else netD_xz.state_dict()

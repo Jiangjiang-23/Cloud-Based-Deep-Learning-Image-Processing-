@@ -33,13 +33,25 @@ import signal
 import builtins
 import base64
 import traceback
-import json, time
+import time
 from flask import Response, stream_with_context
 from multiprocessing import Queue as MPQueue
-
-
-
+import threading
+from app.utils.progress import progress_path, write_progress  
+from app.Stage_train.Stage1_SuperResolution_SingleDim_1 import inference as _inf_s1
+from app.Stage_train.Stage2_Correction_TwoDim_v2_1 import inference as _inf_s2
+from flask_jwt_extended import decode_token
+from flask_jwt_extended.exceptions import JWTDecodeError
+from zipfile import ZipFile, ZIP_DEFLATED
+import tempfile
+ 
 auth_bp = Blueprint('auth', __name__)
+
+train_processes = {}
+train_log_queues = {}   
+train_status = {}  
+inference_log_queues = {}
+inference_processes = {}
 
 
 # === Schemas ===
@@ -55,14 +67,12 @@ class UserLoginSchema(Schema):
     password = fields.Str(required=True)
 
 # === Helpers ===
-
 def serialize_user(user):
     return {
         "id": str(user["_id"]),
         "username": user["username"],
         "email": user["email"],
         "is_active": user.get("is_active", True),
-        # 管理员封号 is_active才是false；普通登出不修改is_active
         "organization": user.get("organization", ""),
         "avatarUrl": user.get("avatarUrl", ""),
         "is_admin": user.get("is_admin", False)
@@ -251,6 +261,7 @@ def get_profile():
         return jsonify({'error': 'User not found'}), 404
     return jsonify(serialize_user(user)), 200
 
+# If user changed name it also could be used in history
 @auth_bp.route('/profile', methods=['PUT'])
 @jwt_required()
 def update_profile():
@@ -261,22 +272,15 @@ def update_profile():
 
     data = request.json
     update_fields = {}
-    # /****** debug *** Aug 13 **/ if user changed user
     old_username = user['username']
     new_username = None
 
     if 'username' in data and data['username'].strip():
         new_username = data['username'].strip()
-        # check if new username already exist
         existing = mongo.db.users.find_one({'username': new_username, '_id': {'$ne': ObjectId(user_id)}})
         if existing:
             return jsonify({'error': 'Username already in use'}), 409
         update_fields['username'] = new_username
-
-    # if 'username' in data and data['username'].strip():
-    #     update_fields['username'] = data['username'].strip()
-
-    # /****** debug *** Aug 13 ***/
 
     if 'email' in data and data['email'].strip():
         new_email = data['email'].strip()
@@ -301,8 +305,6 @@ def update_profile():
                 return jsonify({'error': 'Password must be at least 6 characters'}), 400
             update_fields['password'] = hash_password(new_password)
 
-    # /****** debug *** Aug 13 ***/
-    # Handle folder renaming if username is changing
     """
     shutil.move() behavior:
     - Same filesystem: Atomic rename (original folder is renamed)
@@ -310,7 +312,6 @@ def update_profile():
     """
     if new_username and new_username != old_username:
         try:
-            import shutil
             UPLOAD_ROOT = current_app.config['UPLOAD_ROOT']
             old_user_dir = os.path.join(UPLOAD_ROOT, old_username)
             new_user_dir = os.path.join(UPLOAD_ROOT, new_username)
@@ -332,8 +333,6 @@ def update_profile():
         except Exception as e:
             print(f"Error renaming user directory: {str(e)}")
             return jsonify({'error': 'Failed to update user directory'}), 500
-
-    # /****** debug *** Aug 13 ***/
             
     if update_fields:
         mongo.db.users.update_one({'_id': ObjectId(user_id)}, {'$set': update_fields})
@@ -383,11 +382,11 @@ def reset_password():
 
 
 
-# ================== upoad  ==================
+# upoad  
 def _ensure(p): os.makedirs(p, exist_ok=True)
 def _has_tiff(f): return any(x.lower().endswith(('.tif','.tiff')) for x in os.listdir(f))
 
-# ================== 1. new-history ==================
+# new-history 
 @auth_bp.route('/new-history', methods=['POST'])
 @jwt_required()
 def new_history():
@@ -405,7 +404,7 @@ def new_history():
         _ensure(os.path.join(base, hid, sub))
     return jsonify({'history_id': hid}), 201
 
-# ================== 2. upload-chunk ==================
+# upload-chunk 
 @auth_bp.route('/upload-chunk', methods=['POST'])
 @jwt_required()
 def upload_chunk():
@@ -447,7 +446,7 @@ def upload_chunk():
     return jsonify({'message': f'chunk {idx} ok'}), 200
 
 
-# ================== 3. merge-chunks ==================
+# merge-chunks 
 @auth_bp.route('/merge-chunks', methods=['POST'])
 @jwt_required()
 def merge_chunks():
@@ -513,80 +512,7 @@ def has_tiff_images(folder):
 
 
 
-# @auth_bp.route('/run_preprocess', methods=['POST'])
-# @jwt_required()
-# def run_preprocess():
-#     UPLOAD_ROOT = current_app.config['UPLOAD_ROOT']
-    
-#     user_id = get_jwt_identity()
-#     user = mongo.db.users.find_one({'_id': ObjectId(user_id)})
-#     if not user:
-#         return jsonify({'error': 'User not found'}), 404
-
-#     username = user['username']
-#     base_dir   = os.path.join(UPLOAD_ROOT, username)
-
-#     data = request.get_json()
-#     history_id = data.get('history_id')
-#     if not history_id or not re.match(r'^history_\d+$', history_id):
-#         return jsonify({'error': 'Missing or invalid history_id'}), 400
-
-#     history_dir = os.path.join(base_dir, history_id)
-#     if not os.path.exists(history_dir):
-#         return jsonify({'error': 'History directory not found'}), 400
-
-#     lr_dir = os.path.join(history_dir, 'lr')
-#     hr_dir = os.path.join(history_dir, 'hr')
-#     lr_pre = os.path.join(history_dir, 'lr_preprocessed')
-#     hr_pre = os.path.join(history_dir, 'hr_preprocessed')
-#     os.makedirs(lr_pre, exist_ok=True)
-#     os.makedirs(hr_pre, exist_ok=True)
-
-#     metadata_lr = os.path.join(lr_dir, "scan_settings.txt")
-#     metadata_hr = os.path.join(hr_dir, "scan_settings.txt")
-
-#     if not has_tiff_images(lr_dir) or not has_tiff_images(hr_dir):
-#         return jsonify({'error': 'Missing .tif images in lr/ or hr/'}), 400
-
-#     if not os.path.exists(metadata_lr) or not os.path.exists(metadata_hr):
-#         return jsonify({'error': 'Missing scan_settings.txt'}), 400
-
-#     try:
-#         result = run_registration(
-#             slices_path_full=lr_dir,
-#             slices_path_roi=hr_dir,
-#             metadata_path_full=metadata_lr,
-#             metadata_path_roi=metadata_hr,
-#             output_cube_roi_dir=hr_pre,
-#             output_cube_full_dir=lr_pre
-#         )
-
-#         meta_path = os.path.join(history_dir, "metadata.json")
-#         if os.path.exists(meta_path):
-#             with open(meta_path) as f:
-#                 meta = json.load(f)
-#             meta['preprocess-status'] = 'preprocessed'
-#             with open(meta_path, 'w') as f:
-#                 json.dump(meta, f)
-
-#         return jsonify({
-#             'message': 'Preprocessing completed successfully',
-#             'log': result,
-#             'history': history_id
-#         }), 200
-
-#     except RuntimeError as e:
-#         return jsonify({'error': str(e)}), 500
-
-# --- add near the top of your file (if not already present) ---
-import threading
-from app.utils.progress import write_progress  # adjust import path if needed
-# --------------------------------------------------------------
-
 def _preprocess_worker(paths: dict, history_dir: str) -> None:
-    """
-    Background job to run preprocessing and update progress.
-    """
     try:
         # Kick off
         write_progress(history_dir, status="running", percent=1, message="Starting")
@@ -611,11 +537,9 @@ def _preprocess_worker(paths: dict, history_dir: str) -> None:
             with open(meta_path, 'w') as f:
                 json.dump(meta, f)
 
-        # Done
         write_progress(history_dir, status="done", percent=100, message="Completed")
 
     except Exception as e:
-        # Error path
         write_progress(history_dir, status="error", percent=100, message=f"Error: {e}")
 
 @auth_bp.route('/run_preprocess', methods=['POST'])
@@ -696,7 +620,7 @@ def preprocess_progress():
         return jsonify({'error': 'Missing or invalid history_id'}), 400
 
     history_dir = os.path.join(UPLOAD_ROOT, username, history_id)
-    from app.utils.progress import progress_path, write_progress  # local import to avoid circulars
+   
     p = progress_path(history_dir)
     if not os.path.exists(p):
         write_progress(history_dir, status="idle", percent=0, message="Not started")
@@ -849,116 +773,6 @@ def preprocess_preview():
 
 
 
-
-
-
-
-# @auth_bp.route('/h5-slice', methods=['GET'])
-# @jwt_required()
-# def h5_slice():
-#     axis = request.args.get('axis', 'z').lower()
-#     try:
-#         index = int(request.args.get('index', '0'))
-#     except ValueError:
-#         return jsonify({'error': 'Invalid index'}), 400
-
-#     h5_path = request.args.get('h5_path', '').strip()
-#     history_id = request.args.get('history_id', '').strip()
-#     user_id = get_jwt_identity()
-
-#     if not h5_path or not history_id:
-#         return jsonify({'error': 'Missing h5_path or history_id'}), 400
-#     if axis not in ('x', 'y', 'z'):
-#         return jsonify({'error': 'Invalid axis'}), 400
-#     if not re.match(r'^history_\d+$', history_id):
-#         return jsonify({'error': 'Invalid history_id'}), 400
-
-#     user = mongo.db.users.find_one({'_id': ObjectId(user_id)})
-#     if not user:
-#         return jsonify({'error': 'User not found'}), 404
-#     username = user['username']
-
-#     h5_path = unquote(h5_path)
-
-#     if os.path.isabs(h5_path):
-#         h5_abs_path = h5_path
-#     elif h5_path.startswith('/static/'):
-#         rel_path = h5_path.replace('/static/', '/user-data/db', 1)
-#         h5_abs_path = os.path.join(current_app.static_folder, rel_path)
-#     else:
-#         h5_abs_path = os.path.join(os.getcwd(), h5_path.lstrip('/'))
-
-#     if not os.path.exists(h5_abs_path):
-#         return jsonify({'error': f'H5 file not found: {h5_abs_path}'}), 404
-
-
-
-#     if not os.path.exists(h5_abs_path):
-#         return jsonify({'error': f'H5 file not found: {h5_abs_path}'}), 404
-
-#     try:
-#         with h5py.File(h5_abs_path, 'r') as f:
-#             vol = f['data'][:]
-#             if axis == 'x':
-#                 if index >= vol.shape[0]:
-#                     return jsonify({'error': 'Index out of range'}), 400
-#                 slice_data = vol[index, :, :]
-#             elif axis == 'y':
-#                 if index >= vol.shape[1]:
-#                     return jsonify({'error': 'Index out of range'}), 400
-#                 slice_data = vol[:, index, :]
-#             else:  # 'z'
-#                 if index >= vol.shape[2]:
-#                     return jsonify({'error': 'Index out of range'}), 400
-#                 slice_data = vol[:, :, index]
-
-#             norm = (slice_data - np.min(slice_data)) / (np.ptp(slice_data) + 1e-8)
-#             image_uint8 = (norm * 255).astype(np.uint8)
-#             img = Image.fromarray(image_uint8)
-
-#             buffer = io.BytesIO()
-#             img.save(buffer, format='PNG')
-#             buffer.seek(0)
-#             return send_file(buffer, mimetype='image/png')
-
-#     except Exception as e:
-#         return jsonify({'error': f'Failed to load H5 file: {str(e)}'}), 500
-
-
-# @auth_bp.route('/h5-meta', methods=['GET'])
-# @jwt_required()
-# def h5_meta():
-    
-#     h5_path = request.args.get('h5_path', '').strip()
-#     print("h5_path =", h5_path) # how could it be? bug of h5_path unfound solved?
-#     history_id = request.args.get('history_id', '').strip()
-
-#     if not h5_path or not history_id:
-#         return jsonify({'error': 'Missing h5_path or history_id'}), 400
-
-#     if not os.path.exists(h5_path):
-#         return jsonify({'error': f'File not found: {h5_path}'}), 404
-
-#     try:
-#         with h5py.File(h5_path, 'r') as f:
-#             shape = list(f['data'].shape)
-#         return jsonify({'shape': shape}), 200
-#     except Exception as e:
-#         return jsonify({'error': f'Failed to read h5: {str(e)}'}), 500
-    
-# --- imports you may already have above ---
-import os, re, io
-import h5py
-import numpy as np
-from urllib.parse import unquote
-from flask import jsonify, request, send_file, current_app
-from bson.objectid import ObjectId
-from PIL import Image
-from flask_jwt_extended import jwt_required, get_jwt_identity
-
-# -------------------------------------------------
-# /h5-slice  — slice a single plane from H5 safely
-# -------------------------------------------------
 @auth_bp.route('/h5-slice', methods=['GET'])
 @jwt_required()
 def h5_slice():
@@ -1051,9 +865,6 @@ def h5_slice():
         return jsonify({'error': 'Failed to load H5 file', 'detail': str(e)}), 500
 
 
-# -----------------------------------------
-# /h5-meta  — return H5 dataset shape safely
-# -----------------------------------------
 @auth_bp.route('/h5-meta', methods=['GET'])
 @jwt_required()
 def h5_meta():
@@ -1133,13 +944,11 @@ def get_train_options():
     return jsonify(default_params), 200
 
 def inference_proc_entry(opt, directories, stage_name, q, uid_str, history_id):
-    import sys
     orig_stdout = sys.stdout
-    # 你的 TeeStdout 需要 4 个参数：orig, q, user_id, history_id
     sys.stdout = TeeStdout(orig_stdout, q, uid_str, history_id)
     try:
         if stage_name == "stage1":
-            from app.Stage_train.Stage1_SuperResolution_SingleDim_1 import inference as _inf_s1
+            
             print("Starting inference for the yz plane ...")
             opt.inference_plane = "yz"
             _inf_s1(opt, directories)
@@ -1149,7 +958,6 @@ def inference_proc_entry(opt, directories, stage_name, q, uid_str, history_id):
             _inf_s1(opt, directories)
 
         elif stage_name == "stage2":
-            from app.Stage_train.Stage2_Correction_TwoDim_v2_1 import inference as _inf_s2
             _inf_s2(opt, directories)
 
         q.put("__INFER_DONE__")
@@ -1161,7 +969,6 @@ def inference_proc_entry(opt, directories, stage_name, q, uid_str, history_id):
 
 
 class TeeStdout:
-    """把子进程 stdout 同时写回原 stdout、推送到队列，并解析保存进度 + 最新日志"""
     def __init__(self, orig, q, user_id, history_id):
         self.orig = orig
         self.q = q
@@ -1173,8 +980,8 @@ class TeeStdout:
             try:
                 for line in s.splitlines():
                     if line.strip():
-                        self.q.put(line)          # 推给 SSE
-                        self._parse_and_store(line)  # 解析并保存状态
+                        self.q.put(line)          
+                        self._parse_and_store(line)  
             except Exception:
                 pass
         return self.orig.write(s)
@@ -1183,10 +990,8 @@ class TeeStdout:
         return self.orig.flush()
 
     def _parse_and_store(self, line):
-        import re
         key = (str(self.user_id), self.history_id)
 
-        # 解析 [name: value] 指标（可选）
         metrics = {}
         for name, val in re.findall(r"\[\s*([A-Za-z0-9_]+)\s*:\s*([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*\]", line):
             try:
@@ -1200,11 +1005,10 @@ class TeeStdout:
             "total_epoch":   prev.get("total_epoch",   None),
             "current_iter":  prev.get("current_iter",  0),
             "total_iter":    prev.get("total_iter",    0),
-            "last_log":      line,                                  # ✅ 最新一行日志
-            "metrics":       {**prev.get("metrics", {}), **metrics}  # 可选
+            "last_log":      line,                                  
+            "metrics":       {**prev.get("metrics", {}), **metrics}  
         }
 
-        # 解析 Epoch / Batch / Step
         regexes = [
             r"Epoch\s+(\d+)\s*/\s*(\d+).*(Iter|Batch|Step)\s+(\d+)\s*/\s*(\d+)",
             r"epoch[:\s]+(\d+)\s*/\s*(\d+).*?batch[:\s]+(\d+)\s*/\s*(\d+)",
@@ -1225,7 +1029,6 @@ class TeeStdout:
                     pass
                 break
 
-        # 仅有 [Iterations N] 的情况（无总数）
         m2 = re.search(r"\[\s*Iterations?\s+(\d+)\s*\]", line, re.IGNORECASE)
         if m2:
             try:
@@ -1237,50 +1040,31 @@ class TeeStdout:
 
 
 
-
-
-# 全局变量：记录所有训练任务的进程
-train_processes = {}
-train_log_queues = {}   # key: (user_id_str, history_id) -> MPQueue()
-train_status = {}  
-# 存储推理日志的队列
-inference_log_queues = {}
-inference_processes = {}
-
-
-
-
 def run_training_wrapper(opt, directories, stage, log_q, user_id, history_id, mode="train"):
     import sys, os, time
     orig_stdout, orig_err = sys.stdout, sys.stderr
     sys.stdout = TeeStdout(orig_stdout, log_q, user_id, history_id)
-    sys.stderr = TeeStdout(orig_err, log_q, user_id, history_id)  # ← 新增
+    sys.stderr = TeeStdout(orig_err, log_q, user_id, history_id)  
 
     key = (str(user_id), history_id)
 
     try:
         if mode == "train":
-            # ====== 原来的训练逻辑 ======
             if stage == "stage1":
                 train_stage1_func(opt, directories)
             elif stage == "stage2":
                 builtins.opt = opt
                 train_stage2_func(opt, directories)
-            # 通知 SSE 结束（保持和训练一致）
             log_q.put("__TRAIN_DONE__")
 
         else:
-            # ====== 推理：像训练一样向队列写“进度”，供前端显示 ======
-            # 这里给一个两步的可视化进度（stage1: yz -> xz；stage2: 单步）
-            # 同时把状态写入 train_status，前端也可用 /train-progress 读到 last_log
             from app.Stage_train.Stage1_SuperResolution_SingleDim_1 import inference as inf1
             from app.Stage_train.Stage2_Correction_TwoDim_v2_1 import inference as inf2
 
-            # 初始化“推理进行中”的状态（用 iteration 来承载）
             train_status[key] = {
                 **train_status.get(key, {}),
                 "phase": "inference",
-                "current_epoch": 0, "total_epoch": 0,   # 推理没有 epoch
+                "current_epoch": 0, "total_epoch": 0,  
                 "current_iter": 0, "total_iter": 2 if stage == "stage1" else 1,
                 "last_log": "inference started"
             }
@@ -1306,12 +1090,10 @@ def run_training_wrapper(opt, directories, stage, log_q, user_id, history_id, mo
                 train_status[key]["last_log"] = "inference stage2 started"
                 inf2(opt, directories)
 
-            # 结束
-            log_q.put("__TRAIN_DONE__")   # 复用训练的结束信号，让现有前端能自动关闭 SSE
+            log_q.put("__TRAIN_DONE__")   
             train_status[key]["last_log"] = "inference finished"
 
     except Exception as e:
-        # 训练/推理出错都一致地抛到 SSE
         log_q.put(f"__{mode.upper()}_ERROR__:{str(e)}")
         raise
     finally:
@@ -1376,9 +1158,7 @@ def run_train_stage():
         # === Stage 1 ===
         if stage == 'stage1':
             try:
-                # class Opt:
                 opt = Opt()
-                # python你妈的连缩进都要管吗
                 opt.mode = "train"
                 opt.path_image_lr = os.path.join(base_dir, 'lr_preprocessed', 'cropped_volume_FULL.h5')
                 opt.path_image_hr = os.path.join(base_dir, 'hr_preprocessed', 'cropped_volume_ROI.h5')
@@ -1404,8 +1184,8 @@ def run_train_stage():
                 opt.resume_latest_epoch = False
                 opt.resume_checkpoint_epoch = None
                 opt.test_rate = 100
-                opt.inference_checkpoint_epoch = opt.n_epochs # ⭐ 从一开始就要定义inference的epoch啦？
-                opt.inference_image_full_path = opt.path_image_lr # ******* debug 6 ******所有变量要改成opt.xxx
+                opt.inference_checkpoint_epoch = opt.n_epochs
+                opt.inference_image_full_path = opt.path_image_lr 
                 opt.inference_out_name = "3D_SR"
                 opt.create_training_testing_dataset = True
                 opt.lr_image_channels = 1
@@ -1475,28 +1255,17 @@ def run_train_stage():
         else:
             return jsonify({'error': 'Invalid stage'}), 400
 
-        # === 通用部分 ===
         try:
             for d in directories.values():
                 os.makedirs(d, exist_ok=True)
 
-            # ******** debug 3 ************ 改成opt 而不是 Opt(), 对象已实例化
-            # process = Process(target=run_training_wrapper, args=(Opt(), directories, stage))
-          
-            # process = Process(target=run_training_wrapper, args=(opt, directories, stage))
-            # process.start()
-            # train_processes[(str(user['_id']), history_id)] = process
 
-# ……你已构造好 opt / directories 之后
-
-# 创建并记录进程 + 队列
             log_q = MPQueue()
             key = (str(user['_id']), history_id)
 
-            # 初始化实时状态（让前端立刻有 total_epoch；batch 未知先置 0）
             train_status[key] = {
                 "current_epoch": 0,
-                "total_epoch": int(getattr(opt, "n_epochs", 100)),  # ✅ 修正
+                "total_epoch": int(getattr(opt, "n_epochs", 100)), 
                 "current_iter":  0,
                 "total_iter":    0,
                 "last_log":      "",
@@ -1523,18 +1292,11 @@ def run_train_stage():
         return jsonify({'error': str(e)}), 500
     
 
-
-
-
-from flask_jwt_extended import decode_token
-from flask_jwt_extended.exceptions import JWTDecodeError
-
 @auth_bp.route('/train-stream', methods=['GET'])
 def train_stream():
     history_id = request.args.get('history_id', '')
     token = request.args.get('token', '')
 
-    # 校验 history_id
     if not history_id or not re.match(r'^history_\d+$', history_id):
         return jsonify({'error': 'Invalid history_id'}), 400
 
@@ -1546,7 +1308,6 @@ def train_stream():
     except Exception:
         return jsonify({'error': 'Invalid token'}), 401
 
-    # 查找用户
     user = mongo.db.users.find_one({'_id': ObjectId(user_id)})
     if not user:
         return jsonify({'error': 'User not found'}), 404
@@ -1565,18 +1326,12 @@ def train_stream():
                 if line == "__TRAIN_DONE__":
                     break
             except Exception:
-                # 心跳防断开
                 if time.time() - last_heartbeat > 15:
                     yield "event: ping\ndata: {}\n\n"
                     last_heartbeat = time.time()
         yield "event: end\ndata: {}\n\n"
 
     return Response(stream_with_context(gen()), mimetype='text/event-stream')
-
-
-
-
-
 
 
 @auth_bp.route("/inference", methods=["POST"])
@@ -1599,7 +1354,6 @@ def run_inference():
 
         base_dir = os.path.join(current_app.config["UPLOAD_ROOT"], username, history_id)
 
-        # 获取或创建 log 队列
         key = (str(user["_id"]), history_id)
         log_q = train_log_queues.get(key)
         if log_q is None:
@@ -1745,10 +1499,6 @@ def run_inference():
         return jsonify({"error": str(e)}), 500
 
 
-
-
-
-
 #stop_logic
 @auth_bp.route('/stop-training', methods=['POST'])
 @jwt_required()
@@ -1773,12 +1523,9 @@ def stop_training():
     try:
         os.kill(process.pid, signal.SIGINT)
 
-        # 用 terminate 强杀
-        # process.terminate()
-
         process.join(timeout=10)
         if process.is_alive():
-            process.terminate()  # 强制终止
+            process.terminate()  
 
         del train_processes[key]
         return jsonify({'message': f'Training process for {history_id} has been stopped'}), 200
@@ -1807,7 +1554,6 @@ def resume_training():
 
     base_dir = os.path.join(current_app.config['UPLOAD_ROOT'], username, history_id)
 
-    # —— 选定 checkpoints 目录 ——
     if stage == 'stage1':
         checkpoints_dir = os.path.join(base_dir, "checkpoints", "Stage1")
     elif stage == 'stage2':
@@ -1815,13 +1561,11 @@ def resume_training():
     else:
         return jsonify({'error': 'Invalid stage'}), 400
 
-    # —— 找最新 checkpoint ——
     checkpoint_files = [f for f in os.listdir(checkpoints_dir) if f.endswith(".pt") and f[:-3].isdigit()]
     if not checkpoint_files:
         return jsonify({'error': 'No checkpoint file found'}), 404
     latest_epoch = max(int(f[:-3]) for f in checkpoint_files)
 
-    # —— 解析总轮数（不再默认为 100） ——
     def _resolve_total_epochs(stage_name: str) -> int:
         val = data.get('n_epochs')
         if isinstance(val, (int, float)) or (isinstance(val, str) and str(val).isdigit()):
@@ -1851,7 +1595,7 @@ def resume_training():
             opt.path_image_hr = os.path.join(base_dir, 'hr_preprocessed', 'cropped_volume_ROI.h5')
             opt.crop_size = int(data.get('crop_size', 64))
             opt.num_crops = int(data.get('num_crops', 2600))
-            opt.n_epochs = _resolve_total_epochs('stage1')          # ✅
+            opt.n_epochs = _resolve_total_epochs('stage1')          
             opt.gen_lr = float(data.get('gen_lr', 0.00005))
             opt.disc_lr = float(data.get('disc_lr', 0.00005))
             opt.w_cycle_loss = float(data.get('w_cycle_loss', 8.0))
@@ -1869,7 +1613,7 @@ def resume_training():
             opt.decay_epoch = 20
             opt.resume_latest_epoch = False
             opt.test_rate = 100
-            opt.inference_checkpoint_epoch = opt.n_epochs           # ✅
+            opt.inference_checkpoint_epoch = opt.n_epochs           
             opt.inference_image_full_path = opt.path_image_lr
             opt.inference_out_name = "3D_SR"
             opt.create_training_testing_dataset = True
@@ -1911,9 +1655,9 @@ def resume_training():
             opt.disc_lr = float(data.get('disc_lr', 0.00006))
             opt.decay_epoch = 20
             opt.resume_latest_epoch = False
-            opt.n_epochs = _resolve_total_epochs('stage2')          # ✅
+            opt.n_epochs = _resolve_total_epochs('stage2')          
             opt.test_rate = 100
-            opt.inference_checkpoint_epoch = opt.n_epochs           # ✅
+            opt.inference_checkpoint_epoch = opt.n_epochs           
             opt.inference_out_name = "3D_Final"
 
             directories = {
@@ -1930,7 +1674,6 @@ def resume_training():
         log_q = MPQueue()
         key = (str(user['_id']), history_id)
 
-        # ✅ 播种/刷新实时状态（用 latest_epoch 和真实 total_epoch）
         train_status[key] = {
             "current_epoch": latest_epoch,
             "total_epoch":   int(opt.n_epochs),
@@ -2010,7 +1753,6 @@ def train_progress():
     user = mongo.db.users.find_one({'_id': ObjectId(user_id)})
 
     key = (str(user['_id']), history_id)
-    # 既看队列也看进程是否存活，避免误判
     running = (key in train_log_queues) or (
         key in train_processes and train_processes[key].is_alive()
     )
@@ -2027,7 +1769,6 @@ def train_progress():
             "last_log": st.get("last_log") or ""
         }), 200
 
-    # 只有不在跑时，才用 checkpoint 兜底
     base_dir = os.path.join(current_app.config['UPLOAD_ROOT'], user['username'], history_id)
     stage_cap = stage[0].upper() + stage[1:]
     ckpt_dir = os.path.join(base_dir, "checkpoints", stage_cap)
@@ -2063,7 +1804,6 @@ def history_list():
         return jsonify({'error': 'User not found'}), 404
 
     user_root = os.path.join(UPLOAD_ROOT, user['username'])
-    # 列出所有 history_* 文件夹并排序
     histories = sorted(
         [d for d in os.listdir(user_root) if d.startswith('history_')],
         key=lambda x: int(x.split('_')[1])
@@ -2082,21 +1822,17 @@ def list_checkpoints():
         return jsonify({'error': 'User not found'}), 404
 
     username = user['username']
-    # 如果没传，或者格式不对，就自动选最新那个 history_xxx
     history_id = request.args.get('history_id', '').strip()
     print("history_id",history_id)
     if not re.match(r'^history_\d+$', history_id):
-        # 列出所有 history_* 文件夹
         user_root = os.path.join(UPLOAD_ROOT, username)
         all_histories = [d for d in os.listdir(user_root)
                          if os.path.isdir(os.path.join(user_root, d)) and d.startswith('history_')]
         if not all_histories:
             return jsonify({'checkpoints': []}), 200
-        # 排序后取最新
         all_histories.sort(key=lambda x: int(x.split('_')[1]))
         history_id = all_histories[-1]
 
-    # 构造 Stage2 checkpoints 文件夹路径
     checkpoint_dir = os.path.join(UPLOAD_ROOT, username, history_id, 'checkpoints', 'Stage2')
     print("checkpoint_dir",checkpoint_dir)
 
@@ -2104,7 +1840,6 @@ def list_checkpoints():
         print("Not the checkpoint path")
         return jsonify({'checkpoints': []}), 200
 
-    # 获取所有 .pt 文件名
     checkpoint_files = sorted([
         f for f in os.listdir(checkpoint_dir)
         if os.path.isfile(os.path.join(checkpoint_dir, f)) and f.endswith('.pt')
@@ -2114,7 +1849,7 @@ def list_checkpoints():
     return jsonify({'checkpoints': checkpoint_files}), 200
 
 
-# ================== download Stage-2 result ==================
+# download Stage-2 result 
 @auth_bp.route("/download-stage2-result")
 @jwt_required()
 def dl_stage2():
@@ -2122,15 +1857,12 @@ def dl_stage2():
     fname      = request.args.get("fname", "")
     user_id    = get_jwt_identity()
 
-    # ---------- 基础校验 ----------
     user = mongo.db.users.find_one({"_id": ObjectId(user_id)})
     if not user:
         return jsonify({"error": "User not found"}), 404
     if not history_id or not fname:
         return jsonify({"error": "missing param"}), 400
 
-    # ---------- 正确的文件路径 ----------
-    # uploads_root/<username>/<history_id>/Inference/Stage2/3D_Final.h5|tif
     path = os.path.join(
         current_app.config["UPLOAD_ROOT"],
         user["username"],
@@ -2142,13 +1874,11 @@ def dl_stage2():
     if not os.path.exists(path):
         return jsonify({"error": "file not found"}), 404
 
-    # ---------- 流式返回 ----------
     def generate():
         with open(path, "rb") as f:
             while (chunk := f.read(8192)):
                 yield chunk
 
-    # 简单猜测 mime；默认 octet-stream
     if fname.lower().endswith(".h5"):
         mime = "application/x-hdf5"
     elif fname.lower().endswith((".tif", ".tiff")):
@@ -2156,7 +1886,6 @@ def dl_stage2():
     else:
         mime = "application/octet-stream"
 
-    # attachment; filename*=utf-8''... 兼容中文
     headers = {
         "Content-Disposition": f"attachment; filename*=UTF-8''{fname}"
     }
@@ -2166,8 +1895,6 @@ def dl_stage2():
 @auth_bp.route("/download-stage2-zip")
 @jwt_required()
 def download_stage2_zip():
-    from zipfile import ZipFile, ZIP_DEFLATED
-    import tempfile
 
     history_id = request.args.get("history_id", "").strip()
     user_id = get_jwt_identity()
@@ -2192,7 +1919,6 @@ def download_stage2_zip():
     if missing:
         return jsonify({"error": f"Missing file(s): {', '.join(os.path.basename(x) for x in missing)}"}), 404
 
-    # 用临时文件打包（避免把大文件全放内存）
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".zip")
     tmp_name = tmp.name
     tmp.close()
@@ -2201,7 +1927,6 @@ def download_stage2_zip():
         zf.write(h5_path, arcname="3D_Final.h5")
         zf.write(tif_path, arcname="3D_Final.tif")
 
-    # send_file 会自动带 Content-Length，前端可显示进度
     return send_file(
         tmp_name,
         mimetype="application/zip",
