@@ -257,10 +257,11 @@ import {
 } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import Logout from '../pages/Logout.jsx';
+import ProgressBar from '../components/ProgressBar.jsx';
 import axios from 'axios';
 
 const START_INFER_API = '/api/inference';
-const TRAIN_STREAM_API = '/api/train-stream'; // 后端要求用这个并在查询参数里带 token
+const TRAIN_STREAM_API = '/api/train-stream'; // The backend requires this and a token in the query parameter
 
 function InferParameter({ token: propToken, setToken }) {
   const navigate = useNavigate();
@@ -322,12 +323,13 @@ function InferParameter({ token: propToken, setToken }) {
   };
 
   const parseProgressFromLine = (line) => {
-    // 解析 "INFER_PROGRESS a/b ..."，把它映射为 <100 的近似进度，真正完成由 DONE 拉满
+    // Parse "INFER_PROGRESS a/b ..." and map it to an approximate progress of <100.
+    // The actual completion is marked as DONE.
     const m = line.match(/INFER_PROGRESS\s+(\d+)\s*\/\s*(\d+)/i);
     if (m) {
       const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
       if (b > 0) {
-        const pct = Math.floor((a / b) * 99); // 保留 1% 给真正完成
+        const pct = Math.floor((a / b) * 99); // keep 1% for real completion
         setProgress(p => Math.max(p, Math.min(99, pct)));
       }
     }
@@ -423,10 +425,10 @@ function InferParameter({ token: propToken, setToken }) {
     setDone(false);
     setRunning(true);
 
-    // 1) 先连日志流（你的后端要求用 /train-stream + token 查询参数）
-    openStream(selectedHistory); // 参考后端实现:contentReference[oaicite:4]{index=4}:contentReference[oaicite:5]{index=5}
+    // 1) First connect to the log stream (your backend requires the /train-stream + token query parameter)
+    openStream(selectedHistory); // refer to backend: contentReference[oaicite:4]{index=4}:contentReference[oaicite:5]{index=5}
 
-    // 2) 再触发推理（后端会把 stdout 写入队列并在结束时写 __TRAIN_DONE__）
+    // 2) Then trigger inference (the backend will write stdout to the queue and write __TRAIN_DONE__ at the end)
     const epoch = parseInt(selectedCheckpoint.replace('.pt', ''), 10);
     axios.post(START_INFER_API, {
       stage: 'stage2',
@@ -434,16 +436,16 @@ function InferParameter({ token: propToken, setToken }) {
       checkpoint_epoch: epoch
     }, {
       headers: { Authorization: `Bearer ${token}` },
-      timeout: 0 // 不超时，交由 SSE 来感知完成
+      timeout: 0 // No timeout, let SSE detect completion
     }).then(() => {
-      // 成功返回（通常会与 DONE 同步或稍后），此处不做额外事
+      // Returns successfully (usually synchronously with DONE or later), no additional work is done here
     }).catch(err => {
       setMsg(err?.response?.data?.error || 'Start inference failed');
       setMsgOpen(true);
     });
   };
 
-  // 自动滚动日志到底
+  // Auto scroll the log to the bottom
   useEffect(() => {
     if (logEndRef.current) logEndRef.current.scrollIntoView({ behavior: 'smooth' });
   }, [logs]);
@@ -454,18 +456,38 @@ function InferParameter({ token: propToken, setToken }) {
 
   return (
     <Box>
-      <AppBar position="static" sx={{ bgcolor: '#333' }}>
-        <Toolbar>
+      <AppBar position="static" sx={{ 
+        background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 25%, #90caf9 50%, #bbdefb 75%, #e3f2fd 100%)',
+        borderBottom: '1px solid #1976d2',
+        minHeight: '60px'
+      }}>
+        <Toolbar sx={{ display: 'flex', alignItems: 'center', py: 0.5, minHeight: '60px' }}>
           <Button onClick={() => navigate('/dashboard')}
             sx={{ color: 'white', fontWeight: 'bold', textTransform: 'none', fontSize: '1.2rem' }}>
             Dashboard
           </Button>
-          <Box sx={{ flexGrow: 1 }} />
+          
+          {/* Progress bar in the center */}
+          <Box sx={{ flexGrow: 1, display: 'flex', justifyContent: 'center' }}>
+            <ProgressBar currentStage="train & infer" />
+          </Box>
+          
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Avatar alt="User Avatar" src={avatar || undefined}
               sx={{ cursor: 'pointer', bgcolor: avatar ? 'transparent' : '#eee' }}
               onClick={() => navigate('/profile')} />
-            {token && <Logout token={token} setToken={setToken} />}
+            <Box sx={{ 
+              '& .MuiButton-root': {
+                color: '#000000',
+                borderColor: '#000000',
+                '&:hover': {
+                  backgroundColor: 'rgba(0, 0, 0, 0.04)',
+                  borderColor: '#000000'
+                }
+              }
+            }}>
+              {token && <Logout token={token} setToken={setToken} />}
+            </Box>
           </Box>
         </Toolbar>
       </AppBar>

@@ -15,6 +15,7 @@ import AccessibilityIcon from '@mui/icons-material/Accessibility';
 import MenuIcon from '@mui/icons-material/Menu';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import Logout from '../pages/Logout.jsx';
+import ProgressBar from '../components/ProgressBar.jsx';
 
 const validateEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 const drawerWidth = 240;
@@ -23,25 +24,25 @@ function Profile({ token: propToken, setToken }) {
   const navigate = useNavigate();
   const [token] = useState(() => propToken || localStorage.getItem('token') || '');
 
-  /* -------- 抽屉开关 -------- */
+  /* -------- drawer toggle -------- */
   const [open, setOpen] = useState(false);
   const toggleDrawer = () => setOpen((prev) => !prev);
 
-  /* -------- 表单字段 -------- */
+  /* -------- form fields -------- */
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [organization, setOrganization] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [password, setPassword] = useState('');
 
-  /* -------- 其它状态 -------- */
+  /* -------- other states -------- */
   const [error, setError] = useState({});
   const [loading, setLoading] = useState(true);
   const [editMode, setEditMode] = useState(false);
   const [avatarFile, setAvatarFile] = useState(null);
   const fileInputRef = useRef(null);
 
-  /* -------- 拉取资料 -------- */
+  /* -------- fetch profile -------- */
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -62,7 +63,7 @@ function Profile({ token: propToken, setToken }) {
     if (token) fetchProfile();
   }, [token, navigate]);
 
-  /* -------- 校验 -------- */
+  /* -------- validate -------- */
   const validate = () => {
     const e = {};
     if (!email.trim()) e.email = 'Email is required';
@@ -75,7 +76,7 @@ function Profile({ token: propToken, setToken }) {
     return e;
   };
 
-  /* -------- 保存 -------- */
+  /* -------- save -------- */
   const handleSave = async () => {
     const e = validate();
     if (Object.keys(e).length) return setError(e);
@@ -106,7 +107,7 @@ function Profile({ token: propToken, setToken }) {
     }
   };
 
-  /* -------- 头像选择 -------- */
+  /* -------- avatar selection -------- */
   const handleAvatarClick = () => fileInputRef.current?.click();
   const handleFileChange = (e) => {
     const file = e.target.files[0];
@@ -128,7 +129,10 @@ function Profile({ token: propToken, setToken }) {
       <AppBar
         position="fixed"
         sx={{
-          zIndex: (theme) => theme.zIndex.drawer + 1,       // << 把 AppBar 提到 Drawer 之上
+          background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 25%, #90caf9 50%, #bbdefb 75%, #e3f2fd 100%)',
+          borderBottom: '1px solid #1976d2',
+          minHeight: '60px',
+          zIndex: (theme) => theme.zIndex.drawer + 1,
           ml: open ? drawerWidth : 0,
           transition: (theme) =>
             theme.transitions.create(['margin', 'width'], {
@@ -137,8 +141,8 @@ function Profile({ token: propToken, setToken }) {
             }),
         }}
       >
-        <Toolbar>
-          {/* 抽屉开关按钮 */}
+        <Toolbar sx={{ display: 'flex', alignItems: 'center', py: 0.5, minHeight: '60px' }}>
+          {/* drawer toggle button */}
           <IconButton
             color="inherit"
             edge="start"
@@ -148,8 +152,20 @@ function Profile({ token: propToken, setToken }) {
             {open ? <ChevronLeftIcon /> : <MenuIcon />}
           </IconButton>
 
-          <Typography variant="h6" sx={{ flexGrow: 1 }}>Profile</Typography>
-          {token && <Logout token={token} setToken={setToken} />}
+          <Typography variant="h6" sx={{ color: 'white', flexGrow: 1 }}>Profile</Typography>
+          
+          <Box sx={{ 
+            '& .MuiButton-root': {
+              color: '#000000',
+              borderColor: '#000000',
+              '&:hover': {
+                backgroundColor: 'rgba(0, 0, 0, 0.04)',
+                borderColor: '#000000'
+              }
+            }
+          }}>
+            {token && <Logout token={token} setToken={setToken} />}
+          </Box>
         </Toolbar>
       </AppBar>
 
@@ -179,7 +195,7 @@ function Profile({ token: propToken, setToken }) {
         </List>
       </Drawer>
 
-      {/* —— 主内容区 —— */}
+      {/* —— main content area —— */}
       <Box component="main" sx={{
         flexGrow: 1,
         p: 3,
@@ -192,7 +208,7 @@ function Profile({ token: propToken, setToken }) {
         <Toolbar />
 
         <Box sx={{ width: 400, p: 4, border: '1px solid #ddd', borderRadius: 2, boxShadow: 3, bgcolor: '#fafafa' }}>
-          {/* ---------- 只读视图 ---------- */}
+          {/* ---------- read-only view ---------- */}
           {!editMode && (
             <>
               <Avatar src={avatarUrl} alt={username}
@@ -210,7 +226,7 @@ function Profile({ token: propToken, setToken }) {
             </>
           )}
 
-          {/* ---------- 编辑视图 ---------- */}
+          {/* ---------- edit view ---------- */}
           {editMode && (
             <Stack spacing={2}>
               <Box sx={{ textAlign: 'center' }}>

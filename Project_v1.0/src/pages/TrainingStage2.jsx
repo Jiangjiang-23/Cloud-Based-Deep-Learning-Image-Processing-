@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import { useNavigate, useLocation } from "react-router-dom";
 import Logout from "./Logout.jsx";
+import ProgressBar from "../components/ProgressBar.jsx";
 import axios from "axios";
 
 function TrainingStage2({ token: propToken, setToken }) {
@@ -35,25 +36,25 @@ function TrainingStage2({ token: propToken, setToken }) {
       .catch(() => {});
   }, [token]);
 
-  /* -------------------- UI 状态 -------------------- */
+  /* -------------------- UI state -------------------- */
   const [isRunning, setIsRunning]   = useState(false);
   const [isStopped, setIsStopped]   = useState(true);
   const [lastLog, setLastLog]       = useState("");
 
-  // 预览图（可选）
+  // preview image (optional)
   const [previewImage, setPreviewImage]   = useState("");
   const [previewError, setPreviewError]   = useState("");
   const [previewLoading, setPreviewLoading] = useState(false);
 
-  // 提示
+  // message
   const [msg, setMsg]       = useState("");
   const [msgOpen, setMsgOpen] = useState(false);
 
-  // 事件源 & 自动启动保护
+  // event source & auto start protection
   const esRef = useRef(null);
   const autoStartGuard = useRef(false);
 
-  /* -------------------- 参数读取 & 数值化（来自 AdvancedTrainingOptions 保存的 sessionStorage） -------------------- */
+  /* -------------------- parameter reading & numericalization (from AdvancedTrainingOptions saved sessionStorage) -------------------- */
   const getStage2Payload = () => {
     const saved = JSON.parse(sessionStorage.getItem("trainOptions") || "{}");
     const s2 = saved?.stage2 || {};
@@ -78,7 +79,7 @@ function TrainingStage2({ token: propToken, setToken }) {
     return out;
   };
 
-  /* -------------------- 控制命令 -------------------- */
+  /* -------------------- control command -------------------- */
   const callControl = async (path) => {
     try {
       await axios.post(
@@ -104,7 +105,7 @@ function TrainingStage2({ token: propToken, setToken }) {
     setIsStopped(false);
   };
 
-  /* -------------------- 进入页面：直接自动启动 Stage2（只触发一次） -------------------- */
+  /* -------------------- enter page: directly auto start Stage2 (only trigger once) -------------------- */
   useEffect(() => {
     if (!token || !historyId) return;
     const autoStart = async () => {
@@ -120,7 +121,7 @@ function TrainingStage2({ token: propToken, setToken }) {
         setIsRunning(true);
         setIsStopped(false);
       } catch (e) {
-        // 如果已经在跑，后端会返回 200/409 以外的情况都当失败提示
+        // if already running, the backend will return a case other than 200/409, all of which are considered failure prompts
         setMsg("Failed to start Stage 2: " + (e?.response?.data?.error || e.message));
         setMsgOpen(true);
         setIsRunning(false);
@@ -130,7 +131,7 @@ function TrainingStage2({ token: propToken, setToken }) {
     autoStart();
   }, [token, historyId]);
 
-  /* -------------------- SSE：只显示日志（与后端一致：用 user_id+history_id 做键，无需传 stage） -------------------- */
+  /* -------------------- SSE: only display log (consistent with backend: use user_id+history_id as key, no need to pass stage) -------------------- */
   useEffect(() => {
     if (!token || !historyId) return;
 
@@ -189,7 +190,7 @@ function TrainingStage2({ token: propToken, setToken }) {
     };
   }, [isRunning, token, historyId]);
 
-  /* -------------------- 预览图：轮询（可选） -------------------- */
+  /* -------------------- preview image: polling (optional) -------------------- */
   useEffect(() => {
     if (!isRunning) return;
 
@@ -228,15 +229,24 @@ function TrainingStage2({ token: propToken, setToken }) {
   /* -------------------- UI -------------------- */
   return (
     <Box>
-      <AppBar position="static" sx={{ bgcolor: "#333" }}>
-        <Toolbar>
+      <AppBar position="static" sx={{ 
+        background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 25%, #90caf9 50%, #bbdefb 75%, #e3f2fd 100%)',
+        borderBottom: '1px solid #1976d2',
+        minHeight: '60px'
+      }}>
+        <Toolbar sx={{ display: 'flex', alignItems: 'center', py: 0.5, minHeight: '60px' }}>
           <Button
             onClick={() => navigate("/dashboard")}
             sx={{ color: "white", fontWeight: "bold", textTransform: "none", fontSize: "1.2rem" }}
           >
             Dashboard
           </Button>
-          <Box sx={{ flexGrow: 1 }} />
+          
+          {/* Progress bar in the center */}
+          <Box sx={{ flexGrow: 1, display: 'flex', justifyContent: 'center' }}>
+            <ProgressBar currentStage="train stage 2" />
+          </Box>
+          
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
             <Avatar
               alt="User Avatar"
@@ -244,7 +254,18 @@ function TrainingStage2({ token: propToken, setToken }) {
               sx={{ cursor: "pointer", bgcolor: avatar ? "transparent" : "#eee" }}
               onClick={() => navigate("/profile")}
             />
-            {token && <Logout token={token} setToken={setToken} />}
+            <Box sx={{ 
+              '& .MuiButton-root': {
+                color: '#000000',
+                borderColor: '#000000',
+                '&:hover': {
+                  backgroundColor: 'rgba(0, 0, 0, 0.04)',
+                  borderColor: '#000000'
+                }
+              }
+            }}>
+              {token && <Logout token={token} setToken={setToken} />}
+            </Box>
           </Box>
         </Toolbar>
       </AppBar>
@@ -254,7 +275,7 @@ function TrainingStage2({ token: propToken, setToken }) {
           TrainingStage 2
         </Typography>
 
-        {/* 预览图（可选） */}
+        {/* preview image (optional) */}
         <Box sx={{ display: "flex", justifyContent: "center", my: 2 }}>
           <Paper
             elevation={3}
@@ -285,7 +306,7 @@ function TrainingStage2({ token: propToken, setToken }) {
           </Paper>
         </Box>
 
-        {/* 只显示日志 */}
+        {/* only display log */}
         <Box sx={{ mb: 3 }}>
           <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
             Latest Log
@@ -295,7 +316,7 @@ function TrainingStage2({ token: propToken, setToken }) {
           </Paper>
         </Box>
 
-        {/* 控制按钮（无 START；页面进入自动开始） */}
+        {/* control buttons (no START; auto start when page entered) */}
         <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
           <Box sx={{ display: "flex", gap: 4, flexWrap: "wrap", justifyContent: "center" }}>
             <Button

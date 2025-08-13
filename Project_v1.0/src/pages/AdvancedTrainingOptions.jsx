@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import { useNavigate, useLocation } from "react-router-dom";
 import Logout from "./Logout.jsx";
+import ProgressBar from "../components/ProgressBar.jsx";
 import axios from "axios";
 
 function AdvancedTrainingOptions({ token: propToken, setToken }) {
@@ -90,7 +91,7 @@ function AdvancedTrainingOptions({ token: propToken, setToken }) {
     stageSetter((prev) => ({ ...prev, [key]: value }));
   };
 
-  // 数值化（避免把字符串传给后端）
+  // digitalize, aviod sending strings to backend
   const normalize = (obj) => {
     const intKeys = ["n_epochs","crop_size","num_crops","train_batch_size","test_batch_size","gen_numResBlocks","disc_numInterBlocks"];
     const floatKeys = ["gen_lr","disc_lr","w_cycle_loss","w_identity_loss"];
@@ -103,21 +104,22 @@ function AdvancedTrainingOptions({ token: propToken, setToken }) {
   const handleStartTraining = async () => {
     setLoading(true);
     try {
-      // 1) 把两阶段参数都保存到 sessionStorage（供后续页面用）
+
+      // 1) save 2 stages paras to the sessionStorage, for following pages use
       sessionStorage.setItem("trainOptions", JSON.stringify({
         stage1: normalize(stage1),
         stage2: normalize(stage2),
         trainAll: !!trainAll,
       }));
 
-      // 2) 只启动 Stage1（无论是否勾选 Train all，都不要在这里启动 Stage2）
+      // 2) Only start Stage 1 (do not start Stage 2 here regardless of whether Train all is checked)
       await axios.post(
         "/api/train-stage",
         { ...normalize(stage1), history_id: historyId, stage: "stage1" },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      // 3) 跳到 Stage1 页面
+      // 3) jump to Stage1 page
       navigate(historyId ? `/TrainingStage1?history_id=${historyId}` : "/TrainingStage1");
     } catch (err) {
       alert("Failed to start training: " + (err?.response?.data?.error || err.message));
@@ -128,15 +130,35 @@ function AdvancedTrainingOptions({ token: propToken, setToken }) {
 
   return (
     <Box>
-      <AppBar position="static" sx={{ bgcolor: "#333" }}>
-        <Toolbar>
+      <AppBar position="static" sx={{ 
+        background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 25%, #90caf9 50%, #bbdefb 75%, #e3f2fd 100%)',
+        borderBottom: '1px solid #1976d2',
+        minHeight: '60px'
+      }}>
+        <Toolbar sx={{ display: 'flex', alignItems: 'center', py: 0.5, minHeight: '60px' }}>
           <Button onClick={() => navigate("/dashboard")} sx={{ color: "white", fontWeight: "bold", textTransform: "none", fontSize: "1.2rem" }}>
             Dashboard
           </Button>
-          <Box sx={{ flexGrow: 1 }} />
+          
+          {/* Progress bar in the center */}
+          <Box sx={{ flexGrow: 1, display: 'flex', justifyContent: 'center' }}>
+            <ProgressBar currentStage="options" />
+          </Box>
+          
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
             <Avatar alt="User Avatar" src={avatar || undefined} sx={{ cursor: "pointer", bgcolor: avatar ? "transparent" : "#eee" }} onClick={() => navigate("/profile")} />
-            {token && <Logout token={token} setToken={setToken} />}
+            <Box sx={{ 
+              '& .MuiButton-root': {
+                color: '#000000',
+                borderColor: '#000000',
+                '&:hover': {
+                  backgroundColor: 'rgba(0, 0, 0, 0.04)',
+                  borderColor: '#000000'
+                }
+              }
+            }}>
+              {token && <Logout token={token} setToken={setToken} />}
+            </Box>
           </Box>
         </Toolbar>
       </AppBar>

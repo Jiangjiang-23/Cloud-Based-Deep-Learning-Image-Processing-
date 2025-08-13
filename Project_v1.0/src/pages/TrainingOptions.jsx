@@ -85,11 +85,11 @@
 
 //   /* -------------------- State -------------------- */
 //   // const empty = { option1: "", option2: "", option3: "", option4: "" };
-//   // const defaultsStage2 = { option1: "def1", option2: "def2", option3: "B", option4: "Y" }; // 可按需要调整默认值
+//   // const defaultsStage2 = { option1: "def1", option2: "def2", option3: "B", option4: "Y" }; // can be adjusted as needed
 
 //   // const [stage1, setStage1] = useState(empty);
 //   // const [stage2, setStage2] = useState(defaultsStage2);
-//   // const [trainAll, setTrainAll] = useState(false); // false = 默认值且不可编辑
+//   // const [trainAll, setTrainAll] = useState(false); // false = default value and cannot be edited
 
 //   // /** ----------------------------------------- **/
 //   // new added, modify the options choice

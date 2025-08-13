@@ -8,11 +8,17 @@ import {
   MenuItem,
   Select,
   Typography,
-  LinearProgress
+  LinearProgress,
+  AppBar,
+  Toolbar,
+  Avatar
 } from "@mui/material";
+import { useNavigate } from "react-router-dom";
+import Logout from "../pages/Logout.jsx";
+import ProgressBar from "../components/ProgressBar.jsx";
 import axios from "axios";
 
-/* 仅用于读取 history 列表 */
+/* only for reading history list */
 const api = axios.create({ baseURL: "/api" });
 api.interceptors.request.use((c) => {
   const t = localStorage.getItem("token");
@@ -20,13 +26,28 @@ api.interceptors.request.use((c) => {
   return c;
 });
 
-export default function DownloadStage2() {
+export default function DownloadStage2({ token: propToken, setToken }) {
+  const navigate = useNavigate();
+  const [token] = useState(() => propToken || localStorage.getItem('token') || '');
+  const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
   const [history, setHistory] = useState([]);
   const [hid, setHid] = useState("");
   const [downloading, setDownloading] = useState(false);
-  const [progress, setProgress] = useState(0); // 0-100，0 表 indeterminate
+  const [progress, setProgress] = useState(0); // 0-100, 0 means indeterminate
 
-  /* 1. 获取历史列表 */
+  /* Avatar fetch */
+  useEffect(() => {
+    if (!token) return;
+    axios.get('/api/profile', {
+      headers: { Authorization: `Bearer ${token}` }
+    }).then(res => {
+      const avatarUrl = res.data.avatarUrl || '';
+      setAvatar(avatarUrl);
+      localStorage.setItem('avatar', avatarUrl);
+    }).catch(() => {});
+  }, [token]);
+
+  /* 1. get the history list */
   useEffect(() => {
     api
       .get("/history")
@@ -34,11 +55,11 @@ export default function DownloadStage2() {
       .catch((e) => console.error("load history:", e));
   }, []);
 
-  /* 2. 单文件流式下载并汇报进度 */
+  /* 2. single file streaming download and report progress */
   const streamDownload = async (
     url,
     fileHandle,
-    // 回调：已完成百分比 (0-100)
+    // callback: completed percentage (0-100)
     onProgress
   ) => {
     const token = localStorage.getItem("token");
@@ -61,7 +82,7 @@ export default function DownloadStage2() {
     onProgress(100);
   };
 
-  /* 3. 点击下载（两个文件串行） */
+  /* 3. click download (two files in series) */
   // const handleDownload = async () => {
   //   if (!hid) return;
   //   setDownloading(true);
@@ -74,12 +95,12 @@ export default function DownloadStage2() {
 
   //     const base = `/api/download-stage2-result?history_id=${encodeURIComponent(hid)}`;
 
-  //     /* 3-1 下载 .h5（0-50%） */
+  //     /* 3-1 download .h5 (0-50%) */
   //     await streamDownload(`${base}&fname=3D_Final.h5`, h5Handle, (p) =>
   //       setProgress(p * 0.5)
   //     );
 
-  //     /* 3-2 下载 .tif（50-100%） */
+  //     /* 3-2 download .tif (50-100%) */
   //     await streamDownload(`${base}&fname=3D_Final.tif`, tifHandle, (p) =>
   //       setProgress(50 + p * 0.5)
   //     );
@@ -101,7 +122,7 @@ export default function DownloadStage2() {
     setDownloading(true);
     setProgress(0);
     try {
-      // 1) 如果支持 showDirectoryPicker 且在 https/localhost，走原逻辑
+      // 1) if support showDirectoryPicker and in https/localhost, use the original logic
       if ('showDirectoryPicker' in window) {
         const dir = await window.showDirectoryPicker({ id: "stage2-result" });
         const h5Handle = await dir.getFileHandle("3D_Final.h5", { create: true });
@@ -114,20 +135,20 @@ export default function DownloadStage2() {
         return;
       }
 
-      // 2) 否则降级：下载 ZIP
+      // 2) otherwise downgrade: download ZIP
       const token = localStorage.getItem("token");
       const res = await fetch(`/api/download-stage2-zip?history_id=${encodeURIComponent(hid)}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) throw new Error(res.statusText);
 
-      // 有 Content-Length 就显示进度；没有就 indeterminate
+      // if there is Content-Length, show progress; otherwise indeterminate
       const total = Number(res.headers.get("content-length") || 0);
       if (!res.body) throw new Error("ReadableStream not supported");
       const reader = res.body.getReader();
       const chunks = [];
       let received = 0;
-      setProgress(total ? 1 : 0); // 有长度就先给 1%
+      setProgress(total ? 1 : 0); // if there is length, give 1% first
 
       while (true) {
         const { done, value } = await reader.read();
@@ -158,9 +179,51 @@ export default function DownloadStage2() {
   };
 
 
-  /* 4. 渲染 */
+  /* 4. render */
   return (
-    <Box sx={{ p: 4, maxWidth: 460, mx: "auto" }}>
+    <Box>
+      <AppBar position="static" sx={{ 
+        background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 25%, #90caf9 50%, #bbdefb 75%, #e3f2fd 100%)',
+        borderBottom: '1px solid #1976d2',
+        minHeight: '60px'
+      }}>
+        <Toolbar sx={{ display: 'flex', alignItems: 'center', py: 0.5, minHeight: '60px' }}>
+          <Button
+            onClick={() => navigate('/dashboard')}
+            sx={{ color: 'white', fontWeight: 'bold', textTransform: 'none', fontSize: '1.2rem' }}
+          >
+            Dashboard
+          </Button>
+          
+          {/* Progress bar in the center */}
+          <Box sx={{ flexGrow: 1, display: 'flex', justifyContent: 'center' }}>
+            <ProgressBar currentStage="download" />
+          </Box>
+          
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Avatar
+              alt="User Avatar"
+              src={avatar || undefined}
+              sx={{ cursor: 'pointer', bgcolor: avatar ? 'transparent' : '#eee' }}
+              onClick={() => navigate('/profile')}
+            />
+            <Box sx={{ 
+              '& .MuiButton-root': {
+                color: '#000000',
+                borderColor: '#000000',
+                '&:hover': {
+                  backgroundColor: 'rgba(0, 0, 0, 0.04)',
+                  borderColor: '#000000'
+                }
+              }
+            }}>
+              {token && <Logout token={token} setToken={setToken} />}
+            </Box>
+          </Box>
+        </Toolbar>
+      </AppBar>
+
+      <Box sx={{ p: 4, maxWidth: 460, mx: "auto" }}>
       <Typography variant="h6" gutterBottom>
         Stage-2 result Download
       </Typography>
@@ -190,7 +253,7 @@ export default function DownloadStage2() {
         {downloading ? "Downloading…" : "Choose & Download"}
       </Button>
 
-      {/* 进度条：确定型 / 不确定型 */}
+      {/* progress bar: determinate / indeterminate */}
       {downloading && (
         <LinearProgress
           sx={{ mt: 2 }}
@@ -198,6 +261,7 @@ export default function DownloadStage2() {
           value={progress}
         />
       )}
+      </Box>
     </Box>
   );
 }

@@ -123,7 +123,8 @@ const AdminPanel = () => {
     setSnackbar({ open: true, message, severity });
   };
 
-  // 添加log，取消勾选时 selectedUsers 变为 []，并验证按钮应变为 disabled={true}。
+  // Add a log file so that when the checkbox is unchecked, selectedUsers becomes []
+  // and the verification button becomes disabled={true}.
   useEffect(() => {
     fetchUsers();
     console.log("Selected Users are: ", selectedUsers); 
@@ -233,8 +234,8 @@ const AdminPanel = () => {
           columns={userColumns}
           getRowId={(row) => row._id}
           checkboxSelection
-          // debug: 取消勾选时批量按钮会变灰色
-          // debug: selectionModel 是 mui官方的命名，不能自己改成其他的名字
+          // debug: The Batch buttton turn grey, when unchecked
+          // debug: selectionModel is mui's official naming, cannot change to other names by yourself
           onRowSelectionModelChange={(selectionModel) => {
             const selected = Array.isArray(selectionModel)
             ? selectionModel
@@ -267,7 +268,7 @@ const AdminPanel = () => {
           columns={userColumns}
           getRowId={(row) => row._id}
           checkboxSelection
-          // rowSelectionModel={selectedUsers || []} //不能用；否则页面空白
+          // rowSelectionModel={selectedUsers || []} //cannot use this; otherwise page is blank
           onRowSelectionModelChange={(selectionModel) => {
             const safeSelection = Array.isArray(selectionModel) 
               ? selectionModel 

@@ -37,8 +37,8 @@
 //   /* -------------------- Progress -------------------- */
 //   const [epoch, setEpoch] = useState(0);
 //   const [maxEpoch, setMaxEpoch] = useState(100);
-//   const [iter, setIter] = useState(0);            // 实际表示 Batch 序号
-//   const [iterTotal, setIterTotal] = useState(0);  // 实际表示 Batch 总数
+//   const [iter, setIter] = useState(0);            // actually represent Batch number
+//   const [iterTotal, setIterTotal] = useState(0);  // actually represent Batch total
 //   const [isRunning, setIsRunning] = useState(false);
 //   const [isStopped, setIsStopped] = useState(false);
 
@@ -50,17 +50,17 @@
 //   /* -------------------- Logs -------------------- */
 //   const [lastLog, setLastLog] = useState("");
 
-//   /* ---- Inference 状态 ---- */
+//   /* ---- Inference state ---- */
 //   const [inferRunning, setInferRunning] = useState(false);
 //   const [inferPlane, setInferPlane] = useState("");      // "YZ" / "XZ" / ""
 //   const [inferProgress, setInferProgress] = useState(0); // 0~100
 //   const [inferLog, setInferLog] = useState("");
-//   const [inferStep, setInferStep] = useState(0);         // 当前步数（分子）
-//   const [inferTotal, setInferTotal] = useState(0);       // 总步数（分母）
+//   const [inferStep, setInferStep] = useState(0);         // current step (numerator)
+//   const [inferTotal, setInferTotal] = useState(0);       // total step (denominator)
 
 //   /* -------------------- helpers -------------------- */
 
-//   // 仅发送控制命令；不在本页发起训练（避免覆盖 TrainingOptions 中提交的手动参数）
+//   // only send control command; do not start training on this page (to avoid overwriting manually submitted parameters in TrainingOptions)
 //   const callControl = async (path) => {
 //     try {
 //       await axios.post(
@@ -75,7 +75,7 @@
 
 //   /* -------------------- lifecycle -------------------- */
 
-//   // 1) 进入页面先探测一次当前训练状态，决定是否处于 running
+//   // 1) enter page and detect current training status, decide if running
 //   useEffect(() => {
 //     if (!token || !historyId) return;
 
@@ -108,7 +108,7 @@
 //     probe();
 //   }, [token, historyId]);
 
-//   // 2) 轮询训练进度（epoch / batch），并同步 last_log（若后端返回）
+//   // 2) poll training progress (epoch / batch), and sync last_log (if backend returns)
 //   useEffect(() => {
 //     if (!isRunning) return;
 //     let timer;
@@ -146,7 +146,7 @@
 //     return () => clearInterval(timer);
 //   }, [isRunning, token, historyId]);
 
-//   // 3) 订阅 SSE 日志，只在 running 时连接
+//   // 3) receive SSE log, only connect when running
 //   useEffect(() => {
 //     if (!isRunning || !historyId) return;
 
@@ -198,7 +198,7 @@
 //     return () => es.close();
 //   }, [isRunning, historyId, token]);
 
-//   // 4) 轮询最新测试图像
+//   // 4) poll the latest test image
 //   useEffect(() => {
 //     if (!isRunning) return;
 
@@ -512,6 +512,7 @@ import {
 } from "@mui/material";
 import { useNavigate, useLocation } from "react-router-dom";
 import Logout from "./Logout.jsx";
+import ProgressBar from "../components/ProgressBar.jsx";
 import axios from "axios";
 
 function TrainingStage1({ token: propToken, setToken }) {
@@ -534,7 +535,7 @@ function TrainingStage1({ token: propToken, setToken }) {
       .catch((err) => console.error("fetch avatar error", err));
   }, [token]);
 
-  /* -------------------- 状态 -------------------- */
+  /* -------------------- state -------------------- */
   const [isRunning, setIsRunning]   = useState(false);
   const [isStopped, setIsStopped]   = useState(false);
 
@@ -544,14 +545,14 @@ function TrainingStage1({ token: propToken, setToken }) {
 
   const [lastLog, setLastLog] = useState("");
 
-  // 仅 Stage1 推理 UI（NEXT）
+  // only Stage1 inference UI (NEXT)
   const [inferRunning, setInferRunning] = useState(false);
   const [inferPlane, setInferPlane] = useState(""); // "YZ"/"XZ"
   const [inferLog, setInferLog] = useState("");
 
-  const esRef = useRef(null); // 保存 SSE 实例，便于清理
+  const esRef = useRef(null); // save SSE instance, for cleanup
 
-  /* -------------------- 控制命令 -------------------- */
+  /* -------------------- control command -------------------- */
   const callControl = async (path) => {
     try {
       await axios.post(
@@ -572,16 +573,16 @@ function TrainingStage1({ token: propToken, setToken }) {
 
   const handleContinue = async () => {
     await callControl("/api/resume-training");
-    setIsRunning(true); // 触发重新连接 SSE
+    setIsRunning(true); // trigger re-connection SSE
   };
 
-  /* -------------------- 日志（SSE，仅显示 log） -------------------- */
+  /* -------------------- log (SSE, only display log) -------------------- */
   useEffect(() => {
     if (!token || !historyId) return;
 
-    // 只有在运行时才连；未运行就不连，以免 404
+    // only connect when running; do not connect when not running, to avoid 404
     if (!isRunning) {
-      // 清理旧的 SSE
+      // clean up old SSE
       if (esRef.current) {
         try { esRef.current.close(); } catch {}
         esRef.current = null;
@@ -595,7 +596,7 @@ function TrainingStage1({ token: propToken, setToken }) {
 
     es.onopen = () => {
       setIsStopped(false);
-      // 连接上说明后端正在训练
+      // connected means backend is training
       setIsRunning(true);
     };
 
@@ -605,10 +606,10 @@ function TrainingStage1({ token: propToken, setToken }) {
         const line = data?.line || "";
         if (!line) return;
 
-        // 直接显示日志最后一行
+        // directly display the last line of the log
         setLastLog(line);
 
-        // 训练/推理的结束/错误标记（如果你的后端会发这些）
+        // training/inference end/error mark (if your backend sends these)
         if (line === "__TRAIN_DONE__") {
           setIsRunning(false);
           setIsStopped(true);
@@ -620,7 +621,7 @@ function TrainingStage1({ token: propToken, setToken }) {
           try { es.close(); } catch {}
         }
 
-        // 推理辅助（NEXT 按钮流程）
+        // inference assistant (NEXT button process)
         const p = line.match(/Starting inference for the\s+(yz|xz)\s+plane/i);
         if (p) setInferPlane(p[1].toUpperCase());
         setInferLog(line);
@@ -652,7 +653,7 @@ function TrainingStage1({ token: propToken, setToken }) {
     };
   }, [isRunning, token, historyId, navigate]);
 
-  /* -------------------- 预览图（仍然保留） -------------------- */
+  /* -------------------- preview image (still kept) -------------------- */
   useEffect(() => {
     if (!isRunning) return;
 
@@ -688,11 +689,11 @@ function TrainingStage1({ token: propToken, setToken }) {
     return () => clearInterval(t);
   }, [isRunning, historyId, token]);
 
-  /* -------------------- 进入页面：探测是否在跑 -------------------- */
+  /* -------------------- enter page: detect if running -------------------- */
   useEffect(() => {
     if (!token || !historyId) return;
-    // 轻量探测：如果进程在跑，后端通常会有队列，SSE能连上；
-    // 这里先问一下 /api/train-progress 仅仅判断 running（不依赖 total/epoch）
+    // lightweight detection: if the process is running, the backend usually has a queue, and SSE can be connected;
+    // here we first ask /api/train-progress to only check running (not dependent on total/epoch)
     axios
       .get("/api/train-progress", {
         params: { history_id: historyId, stage: "stage1" },
@@ -713,14 +714,14 @@ function TrainingStage1({ token: propToken, setToken }) {
       });
   }, [token, historyId]);
 
-  /* -------------------- NEXT = 触发推理 -------------------- */
+  /* -------------------- NEXT = trigger inference -------------------- */
   const handleNext = async () => {
     try {
       setInferRunning(true);
       setInferPlane("");
       setInferLog("");
 
-      // 复用现有 SSE（或新开一个短 SSE）显示推理 log
+      // reuse existing SSE (or open a short SSE) to display inference log
       const es = new EventSource(
         `/api/train-stream?history_id=${encodeURIComponent(historyId)}&token=${encodeURIComponent(token)}`
       );
@@ -770,15 +771,24 @@ function TrainingStage1({ token: propToken, setToken }) {
   /* -------------------- UI -------------------- */
   return (
     <Box>
-      <AppBar position="static" sx={{ bgcolor: "#333" }}>
-        <Toolbar>
+      <AppBar position="static" sx={{ 
+        background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 25%, #90caf9 50%, #bbdefb 75%, #e3f2fd 100%)',
+        borderBottom: '1px solid #1976d2',
+        minHeight: '60px'
+      }}>
+        <Toolbar sx={{ display: 'flex', alignItems: 'center', py: 0.5, minHeight: '60px' }}>
           <Button
             onClick={() => navigate("/dashboard")}
             sx={{ color: "white", fontWeight: "bold", textTransform: "none", fontSize: "1.2rem" }}
           >
             Dashboard
           </Button>
-          <Box sx={{ flexGrow: 1 }} />
+          
+          {/* Progress bar in the center */}
+          <Box sx={{ flexGrow: 1, display: 'flex', justifyContent: 'center' }}>
+            <ProgressBar currentStage="train stage 1" />
+          </Box>
+          
           <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
             <Avatar
               alt="User Avatar"
@@ -786,7 +796,18 @@ function TrainingStage1({ token: propToken, setToken }) {
               sx={{ cursor: "pointer", bgcolor: avatar ? "transparent" : "#eee" }}
               onClick={() => navigate("/profile")}
             />
-            {token && <Logout token={token} setToken={setToken} />}
+            <Box sx={{ 
+              '& .MuiButton-root': {
+                color: '#000000',
+                borderColor: '#000000',
+                '&:hover': {
+                  backgroundColor: 'rgba(0, 0, 0, 0.04)',
+                  borderColor: '#000000'
+                }
+              }
+            }}>
+              {token && <Logout token={token} setToken={setToken} />}
+            </Box>
           </Box>
         </Toolbar>
       </AppBar>
@@ -796,7 +817,7 @@ function TrainingStage1({ token: propToken, setToken }) {
           TrainingStage&nbsp;1
         </Typography>
 
-        {/* 预览图 */}
+        {/* preview image */}
         <Box sx={{ display: "flex", justifyContent: "center", my: 2 }}>
           <Paper
             elevation={3}
@@ -827,7 +848,7 @@ function TrainingStage1({ token: propToken, setToken }) {
           </Paper>
         </Box>
 
-        {/* 只显示日志 */}
+        {/* only display log */}
         <Box sx={{ mb: 3 }}>
           <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
             Latest Log
@@ -837,7 +858,7 @@ function TrainingStage1({ token: propToken, setToken }) {
           </Paper>
         </Box>
 
-        {/* 推理日志（NEXT 后） */}
+        {/* inference log (after NEXT) */}
         {inferRunning && (
           <Box sx={{ mb: 3 }}>
             <Typography variant="h6" gutterBottom>
@@ -849,7 +870,7 @@ function TrainingStage1({ token: propToken, setToken }) {
           </Box>
         )}
 
-        {/* 控制按钮 */}
+        {/* control buttons */}
         <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
           <Box sx={{ display: "flex", gap: 4 }}>
             <Button

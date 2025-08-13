@@ -22,7 +22,7 @@ function TrainPreview({ token: propToken, setToken }) {
   const [epoch, setEpoch] = useState(0);
   const maxEpoch = 100;
 
-  // 拉取头像
+  // fetch avatar
   useEffect(() => {
     const fetchAvatar = async () => {
       try {
@@ -39,7 +39,7 @@ function TrainPreview({ token: propToken, setToken }) {
     if (token) fetchAvatar();
   }, [token]);
 
-  // 模拟训练过程
+  // simulate training process
   const handleStartTraining = () => {
     setEpoch(0);
     const interval = setInterval(() => {
@@ -55,7 +55,7 @@ function TrainPreview({ token: propToken, setToken }) {
 
   return (
     <Box>
-      {/* 顶部导航栏 */}
+      {/* top bar */}
       <AppBar position="static" sx={{ bgcolor: '#333' }}>
         <Toolbar>
           <Button
@@ -85,16 +85,16 @@ function TrainPreview({ token: propToken, setToken }) {
         </Toolbar>
       </AppBar>
 
-      {/* 主体内容 */}
+      {/* main content */}
       <Box sx={{ p: 4 }}>
-        {/* 标题 */}
+        {/* title */}
         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
           <Typography variant="h4" fontWeight="bold" gutterBottom>
             Training Preview
           </Typography>
         </Box>
 
-        {/* 三个图像块区域 */}
+        {/* three image blocks */}
         <Box
           sx={{
             display: 'flex',
@@ -123,7 +123,7 @@ function TrainPreview({ token: propToken, setToken }) {
           ))}
         </Box>
 
-        {/* 进度条 */}
+        {/* progress bar */}
         <Box sx={{ mb: 2 }}>
           <Typography variant="body1" gutterBottom>
             Epoch Progress: {epoch} / {maxEpoch}
@@ -131,7 +131,7 @@ function TrainPreview({ token: propToken, setToken }) {
           <LinearProgress variant="determinate" value={(epoch / maxEpoch) * 100} />
         </Box>
 
-        {/* 开始训练按钮 */}
+        {/* start training button */}
         <Box sx={{ display: 'flex', justifyContent: 'center' }}>
           <Button
             variant="contained"

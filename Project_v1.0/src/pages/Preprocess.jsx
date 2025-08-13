@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Logout from '../pages/Logout.jsx';
+import ProgressBar from '../components/ProgressBar.jsx';
 import axios from 'axios';
 
 const imageBoxSize = 420;
@@ -207,15 +208,25 @@ export default function Preprocess({ token: propToken, setToken }) {
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: '#f8fafc' }}>
-      <AppBar position="static" sx={{ bgcolor: '#222' }}>
-        <Toolbar>
+      <AppBar position="static" sx={{ 
+        background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 25%, #90caf9 50%, #bbdefb 75%, #e3f2fd 100%)',
+        borderBottom: '1px solid #1976d2',
+        minHeight: '60px'
+      }}>
+        <Toolbar sx={{ display: 'flex', alignItems: 'center', py: 0.5, minHeight: '60px' }}>
           <Typography
             variant="h6"
-            sx={{ flexGrow: 1, fontWeight: 700, cursor: 'pointer' }}
+            sx={{ fontWeight: 700, cursor: 'pointer', color: 'white' }}
             onClick={() => navigate('/dashboard')}
           >
             Dashboard
           </Typography>
+          
+          {/* Progress bar in the center */}
+          <Box sx={{ flexGrow: 1, display: 'flex', justifyContent: 'center' }}>
+            <ProgressBar currentStage="preprocess" />
+          </Box>
+          
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Avatar
               alt="User Avatar"
@@ -223,7 +234,18 @@ export default function Preprocess({ token: propToken, setToken }) {
               sx={{ cursor: 'pointer', bgcolor: avatar ? 'transparent' : '#eee' }}
               onClick={() => navigate('/profile')}
             />
-            {token && <Logout token={token} setToken={setToken} />}
+            <Box sx={{ 
+              '& .MuiButton-root': {
+                color: '#000000',
+                borderColor: '#000000',
+                '&:hover': {
+                  backgroundColor: 'rgba(0, 0, 0, 0.04)',
+                  borderColor: '#000000'
+                }
+              }
+            }}>
+              {token && <Logout token={token} setToken={setToken} />}
+            </Box>
           </Box>
         </Toolbar>
       </AppBar>

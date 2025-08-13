@@ -6,6 +6,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Logout from '../pages/Logout.jsx';
+import ProgressBar from '../components/ProgressBar.jsx';
 import SparkMD5 from 'spark-md5';
 
 
@@ -31,7 +32,7 @@ export default function StartTask({ token: propToken }) {
   const [lrFolder, setLrFolder] = useState('');
   const [hrFolder, setHrFolder] = useState('');
 
-  /* =============== 鉴权及头像 =============== */
+  /* =============== auth and avatar =============== */
   useEffect(() => {
     if (!tokenState) return navigate('/login');
     axios.defaults.headers.common.Authorization = `Bearer ${tokenState}`;
@@ -196,27 +197,48 @@ export default function StartTask({ token: propToken }) {
     setHrProgress(0);
   };
   const startUpload = () => {
-    if (!lrFiles || !hrFiles) return alert('请同时选择 LR 和 HR 文件夹');
+    if (!lrFiles || !hrFiles) return alert('Please select LR and HR folders');
     uploadAll();
   };
 
   /* =============== UI =============== */
   return (
     <Box>
-      <AppBar position="static" sx={{ bgcolor: '#333' }}>
-        <Toolbar>
-          <Box sx={{ flexGrow: 1, cursor: 'pointer' }} onClick={() => navigate('/dashboard')}>
-            <Typography variant="h6" sx={{ fontWeight: 'bold', userSelect: 'none' }}>
+      <AppBar position="static" sx={{ 
+        background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 25%, #90caf9 50%, #bbdefb 75%, #e3f2fd 100%)',
+        borderBottom: '1px solid #1976d2',
+        minHeight: '60px'
+      }}>
+        <Toolbar sx={{ display: 'flex', alignItems: 'center', py: 0.5, minHeight: '60px' }}>
+          <Box sx={{ cursor: 'pointer' }} onClick={() => navigate('/dashboard')}>
+            <Typography variant="h6" sx={{ fontWeight: 'bold', userSelect: 'none', color: 'white' }}>
               Dashboard
             </Typography>
           </Box>
+          
+          {/* Progress bar in the center */}
+          <Box sx={{ flexGrow: 1, display: 'flex', justifyContent: 'center' }}>
+            <ProgressBar currentStage="upload" />
+          </Box>
+          
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Avatar
               src={avatar || undefined}
               sx={{ cursor: 'pointer', bgcolor: avatar ? 'transparent' : '#eee' }}
               onClick={() => navigate('/profile')}
             />
-            {tokenState && <Logout token={tokenState} setToken={setTokenState} />}
+            <Box sx={{ 
+              '& .MuiButton-root': {
+                color: '#000000',
+                borderColor: '#000000',
+                '&:hover': {
+                  backgroundColor: 'rgba(0, 0, 0, 0.04)',
+                  borderColor: '#000000'
+                }
+              }
+            }}>
+              {tokenState && <Logout token={tokenState} setToken={setTokenState} />}
+            </Box>
           </Box>
         </Toolbar>
       </AppBar>

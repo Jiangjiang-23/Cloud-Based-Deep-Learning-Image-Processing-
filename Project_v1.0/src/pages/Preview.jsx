@@ -6,12 +6,13 @@ import {
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import Logout from '../pages/Logout.jsx';
+import ProgressBar from '../components/ProgressBar.jsx';
 import TiffCanvas from '../components/TiffCanvas.jsx';
 
 const FILE_HOST = window.location.origin;
 const imageBoxSize = 420;
 
-// 严格按百分之10采样（大于10张），10张及以下全部展示
+// rigidly sample 10% (more than 10), and all below 10 are displayed
 function pickStrict10Percent(arr) {
   const n = arr.length;
   if (n === 0) return [];
@@ -20,11 +21,11 @@ function pickStrict10Percent(arr) {
   for (let i = 0; i < 10; i++) {
     idxs.push(Math.floor(i * n / 10));
   }
-  idxs.push(n - 1); // 最后一张
+  idxs.push(n - 1); // the last one
   return idxs.map(idx => ({ idx, url: arr[idx] }));
 }
 
-// 提取图片编号，如000308
+// extract the image number, like 000308
 function extractScanNumber(url = "") {
   const match = url.match(/_(\d{6})\.tif$/i);
   if (match) return match[1];
@@ -95,7 +96,7 @@ export default function Preview({ token: propToken, setToken }) {
   const historyId = new URLSearchParams(location.search).get('history_id') || '';
 
   useEffect(() => {
-    console.log('当前路由:', location.pathname + location.search);
+    console.log('current route:', location.pathname + location.search);
     console.log('historyId:', historyId);
   }, [location, historyId]);
 
@@ -137,29 +138,50 @@ export default function Preview({ token: propToken, setToken }) {
       setIdxLR(0);
       setIdxHR(0);
 
-      // 调试输出
-      console.log('采样LR:', pickStrict10Percent(lrArr).map(x=>x.idx));
-      console.log('采样HR:', pickStrict10Percent(hrArr).map(x=>x.idx));
+      // debug output
+      console.log('sample LR:', pickStrict10Percent(lrArr).map(x=>x.idx));
+      console.log('sample HR:', pickStrict10Percent(hrArr).map(x=>x.idx));
     })
     .catch(err => console.error('Fetch TIFF preview failed:', err));
   }, [token, historyId]);
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: '#f8fafc' }}>
-      {/* 顶栏 */}
-      <AppBar position="static" sx={{ bgcolor: '#222' }}>
-        <Toolbar>
+      {/* top bar */}
+      <AppBar position="static" sx={{ 
+        background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 25%, #90caf9 50%, #bbdefb 75%, #e3f2fd 100%)',
+        borderBottom: '1px solid #1976d2',
+        minHeight: '60px'
+      }}>
+        <Toolbar sx={{ display: 'flex', alignItems: 'center', py: 0.5, minHeight: '60px' }}>
           <Typography
             variant="h6"
-            sx={{ flexGrow: 1, fontWeight: 700, cursor: 'pointer' }}
+            sx={{ fontWeight: 700, cursor: 'pointer', color: 'white' }}
             onClick={() => navigate('/dashboard')}
           >
             Dashboard
           </Typography>
+          
+          {/* Progress bar in the center */}
+          <Box sx={{ flexGrow: 1, display: 'flex', justifyContent: 'center' }}>
+            <ProgressBar currentStage="preview" />
+          </Box>
+          
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Avatar src={avatar || undefined} onClick={() => navigate('/profile')}
                     sx={{ cursor: 'pointer', bgcolor: avatar ? 'transparent' : '#eee' }} />
-            {token && <Logout token={token} setToken={setToken} />}
+            <Box sx={{ 
+              '& .MuiButton-root': {
+                color: '#000000',
+                borderColor: '#000000',
+                '&:hover': {
+                  backgroundColor: 'rgba(0, 0, 0, 0.04)',
+                  borderColor: '#000000'
+                }
+              }
+            }}>
+              {token && <Logout token={token} setToken={setToken} />}
+            </Box>
           </Box>
         </Toolbar>
       </AppBar>
@@ -195,11 +217,11 @@ export default function Preview({ token: propToken, setToken }) {
 
       </Container>
 
-      <Container maxWidth="xl" sx={{ mt: 6, mb: 10, display: 'flex', justifyContent: 'center' }}>
+      <Container maxWidth="xl" sx={{ mt: 2, mb: 6, display: 'flex', justifyContent: 'center' }}>
         <Button
           variant="contained"
-          size="large"
-          sx={goBtn}
+          size="medium"
+          sx={{ px: 3, py: 1, fontSize: 14, letterSpacing: 1, boxShadow: 3 }}
           onClick={() => navigate('/preprocess?history_id=' + historyId)}
           disabled={!historyId}
         >
@@ -210,7 +232,7 @@ export default function Preview({ token: propToken, setToken }) {
   );
 } 
 
-// 图片面板，图片下方显示编号
+// image panel, display the number below the image
 function ImagePanel ({
   title, images, idx, setIdx,
   brightness, contrast, setBrightness, setContrast
@@ -228,7 +250,7 @@ function ImagePanel ({
             <Typography sx={noTiff}>No TIFF</Typography>
           )}
         </Box>
-        {/* 图片编号显示块 */}
+        {/* image number display block */}
         <Box sx={{ mb: 2 }}>
           <Typography variant="subtitle2" align="center" sx={{ letterSpacing: 1.5 }}>
             {current.url ? `Image Number: ${extractScanNumber(current.url)}` : ''}
@@ -270,7 +292,7 @@ function Adjust ({ brightness, contrast, setBrightness, setContrast }) {
   );
 }
 
-// 样式
+// style
 const paperStyle = {
   borderRadius: 5, boxShadow: 4, py: 2, bgcolor: '#fff',
   minWidth: imageBoxSize + 40, minHeight: imageBoxSize + 120,

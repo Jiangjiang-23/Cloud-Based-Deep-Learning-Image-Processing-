@@ -4,17 +4,18 @@ import {
 } from '@mui/material';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Logout from '../pages/Logout.jsx';
+import ProgressBar from '../components/ProgressBar.jsx';
 import axios from 'axios';
 
 function TrainAndInfer({ token: propToken, setToken }) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // 支持直接跳转和参数跳转
+  // support direct jump and parameter jump
   const [token] = useState(() => propToken || localStorage.getItem('token') || '');
   const [avatar, setAvatar] = useState(localStorage.getItem('avatar') || '');
 
-  // 解析 history_id（允许为空）
+  // parse history_id (allow empty)
   const historyId = new URLSearchParams(location.search).get('history_id') || '';
 
   useEffect(() => {
@@ -33,7 +34,7 @@ function TrainAndInfer({ token: propToken, setToken }) {
     if (token) fetchAvatar();
   }, [token]);
 
-  // 跳转函数，自动带 history_id 参数（如果有）
+  // jump function, automatically carry history_id parameter (if any)
   const jumpWithHistory = (path) => {
     if (historyId) {
       navigate(`${path}?history_id=${historyId}`);
@@ -44,9 +45,13 @@ function TrainAndInfer({ token: propToken, setToken }) {
 
   return (
     <Box>
-      {/* 顶部导航栏 */}
-      <AppBar position="static" sx={{ bgcolor: '#333' }}>
-        <Toolbar>
+      {/* top bar */}
+      <AppBar position="static" sx={{ 
+        background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 25%, #90caf9 50%, #bbdefb 75%, #e3f2fd 100%)',
+        borderBottom: '1px solid #1976d2',
+        minHeight: '60px'
+      }}>
+        <Toolbar sx={{ display: 'flex', alignItems: 'center', py: 0.5, minHeight: '60px' }}>
           <Button
             onClick={() => navigate('/dashboard')}
             sx={{
@@ -58,7 +63,12 @@ function TrainAndInfer({ token: propToken, setToken }) {
           >
             Dashboard
           </Button>
-          <Box sx={{ flexGrow: 1 }} />
+          
+          {/* Progress bar in the center */}
+          <Box sx={{ flexGrow: 1, display: 'flex', justifyContent: 'center' }}>
+            <ProgressBar currentStage="train & infer" />
+          </Box>
+          
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Avatar
               alt="User Avatar"
@@ -69,12 +79,23 @@ function TrainAndInfer({ token: propToken, setToken }) {
               }}
               onClick={() => navigate('/profile')}
             />
-            {token && <Logout token={token} setToken={setToken} />}
+            <Box sx={{ 
+              '& .MuiButton-root': {
+                color: '#000000',
+                borderColor: '#000000',
+                '&:hover': {
+                  backgroundColor: 'rgba(0, 0, 0, 0.04)',
+                  borderColor: '#000000'
+                }
+              }
+            }}>
+              {token && <Logout token={token} setToken={setToken} />}
+            </Box>
           </Box>
         </Toolbar>
       </AppBar>
 
-      {/* 页面主体内容 */}
+      {/* main content */}
       <Box
         sx={{
           height: 'calc(100vh - 64px)',
@@ -85,14 +106,14 @@ function TrainAndInfer({ token: propToken, setToken }) {
           bgcolor: '#fff',
         }}
       >
-        {/* 标题 */}
+        {/* title */}
         <Box sx={{ position: 'relative', top: '-100px' }}>
           <Typography sx={{ fontSize: '60px', fontWeight: 'bold' }}>
             Train{"\u00A0\u00A0"}&{"\u00A0\u00A0"}Infer
           </Typography>
         </Box>
 
-        {/* 按钮区域 */}
+        {/* button area */}
         <Box sx={{ display: 'flex', gap: 4 }}>
           <Button
             variant="contained"
