@@ -9,17 +9,19 @@ from tqdm import tqdm
 import gc
 import argparse
 import h5py
+import inspect  # added for read_image compatibility
 
+from data import get_sorted_list_slices_paths, read_image
 gc.collect()
 #%%
 def parse_args():
     parser = argparse.ArgumentParser(description="Crop ROI and Full 3D volumes based on circle detection")
 
-    parser.add_argument("--slices_path_full", type=str, default="H:/Ying_Project/code/unpaired/New folder/Code_3/meeting/lr", required=False)
-    parser.add_argument("--slices_path_roi", type=str, default="H:/Ying_Project/code/unpaired/New folder/Code_3/meeting/hr", required=False)
+    parser.add_argument("--slices_path_full", type=str, default="H:/Ying_Project/RA_Bent_CSIRO_10mm_10um_full_040325_stamina/recons", required=False)
+    parser.add_argument("--slices_path_roi", type=str, default="H:/Ying_Project/RA_Bent_CSIRO_10mm_2.4um_roi_050325_C/recon", required=False)
    
-    parser.add_argument("--metadata_path_full", type=str, default="H:/Ying_Project/code/unpaired/New folder/Code_3/meeting/lr/scan settings.txt", required=False)
-    parser.add_argument("--metadata_path_roi", type=str, default="H:/Ying_Project/code/unpaired/New folder/Code_3/meeting/hr/scan settings.txt", required=False)
+    parser.add_argument("--metadata_path_full", type=str, default="H:/Ying_Project/RA_Bent_CSIRO_10mm_10um_full_040325_stamina/scan settings.txt", required=False)
+    parser.add_argument("--metadata_path_roi", type=str, default="H:/Ying_Project/RA_Bent_CSIRO_10mm_2.4um_roi_050325_C/scan settings.txt", required=False)
     
     parser.add_argument("--output_cube_roi_dir", type=str, default="./", required=False)
     parser.add_argument("--output_cube_full_dir", type=str, default="./", required=False)
@@ -29,66 +31,6 @@ def parse_args():
     return parser.parse_args()
 
 #%%
-
-def get_sorted_list_slices_paths(folder_path, extension, return_slice_num=True):
-    """
-    Get a sorted list of image file paths from a folder (no subfolders),
-    filtering by a single file extension.
-
-    Parameters:
-    - folder_path (str): Path to the folder containing images.
-    - extension (str): File extension to filter by (e.g., ".png").
-
-    Returns:
-    - List[str]: Sorted list of image file paths.
-    """
-    # Normalize the extension string:
-    # - lower() makes the comparison case-insensitive
-    # - strip() removes any accidental spaces
-    ext = extension.lower().strip()
-
-    # Create a search pattern for files in the folder with any extension
-    # "*.*" matches all files with an extension in the folder
-    pattern = os.path.join(folder_path, "*.*")
-
-    # Use glob to get all file paths matching the pattern (no recursion here)
-    all_files = glob.glob(pattern)
-
-    # Filter files by checking if the filename ends with the given extension
-    # f.lower().endswith(ext) ensures case-insensitive matching
-    slice_path_list = []
-    slice_num_list = [] if return_slice_num else None
-    for f in all_files:
-        if f.lower().endswith(ext):
-            slice_path_list.append(f)
-            slice_num_list.append(get_slice_num(f)) if return_slice_num else None
-    
-    # Sort the list alphabetically and return it
-    return sorted(slice_path_list), sorted(slice_num_list) if return_slice_num else None
-    
-
-def get_slice_num(filepath):
-    """
-    Extract the first group of digits that appear after the last underscore
-    in the filename (before extension).
-
-    Parameters:
-    - filepath (str): Full path or filename string.
-
-    Returns:
-    - str or None: Extracted number as a string if found, else None.
-    """
-    filename = os.path.basename(filepath)  # get filename only
-
-    # Regex explanation:
-    # - Look for an underscore _ 
-    # - Followed by one or more digits (\d+)
-    # - The number must come before the extension (dot)
-    # We capture the digits after the last underscore before the extension.
-    match = re.search(r"_(\d+)(?=\.\w+$)", filename)
-    if match:
-        return match.group(1)
-    return None
 
 def get_param_values(metadata, param_names, results=None):
     """
@@ -136,42 +78,6 @@ def read_metadata(metadata_path):
     
     # Return the read metadata content
     return metadata
-
-
-
-def read_image(image_path):
-    """
-    Read an image using skimage.io.imread, supporting multiple file extensions.
-
-    Supported file types include (but are not limited to):
-        - .jpg, .jpeg  : JPEG format (lossy compression)
-        - .png         : Portable Network Graphics (lossless compression)
-        - .tif, .tiff  : Tagged Image File Format (commonly used in scientific imaging)
-        - .bmp         : Bitmap image file
-        - .gif         : Graphics Interchange Format (typically animated)
-        - .webp        : Web Picture format (efficient modern image format)
-        - .hdr, .exr   : High dynamic range formats (for scientific/graphics data)
-    
-    Args:
-        image_path (str): Path to the image file.
-
-    Returns:
-        np.ndarray: Loaded image as a NumPy array.
-    
-    Raises:
-        FileNotFoundError: If the specified image path does not exist.
-        ValueError: If the image extension is unsupported or image fails to load.
-    """
-    if not os.path.exists(image_path):
-        raise FileNotFoundError(f"The file does not exist: {image_path}")
-    
-    try:
-        image = io.imread(image_path)
-        return image
-    except Exception as e:
-        raise ValueError(f"Failed to load image: {image_path}. Error: {e}")
-
-
 
 def zoom_image_around_center(image, y_zoom=0, x_zoom=0, cmap="gray", title=None):
     """
@@ -258,6 +164,27 @@ def draw_circle_and_square(image, x, y, r):
 
     return image, corners
 
+# --- helpers for progress printing and read_image compatibility ---
+
+def _print_progress(percent: int, message: str) -> None:
+    percent = max(0, min(100, int(percent)))
+    print(f"PROGRESS: {percent} {message}", flush=True)
+
+def _read_image_compat(path: str):
+    """Call read_image with best-effort compatibility for positional/keyword signatures."""
+    try:
+        sig = inspect.signature(read_image)
+        if 'image_path' in sig.parameters:
+            return read_image(image_path=path)
+        else:
+            return read_image(path)
+    except TypeError:
+        # fallback attempt
+        try:
+            return read_image(path)
+        except TypeError:
+            return read_image(image_path=path)
+
 #%%
 if __name__ == "__main__":
     args = parse_args()
@@ -273,10 +200,12 @@ if __name__ == "__main__":
     metadata_param_to_extract = ["Voxel size", ]
     
     # read metadata
+    _print_progress(3, "Reading metadata")
     metadata_full = read_metadata(metadata_path=args.metadata_path_full) # --> type str
     metadata_roi  = read_metadata(metadata_path=args.metadata_path_roi)
     
     # extract the voxcel size from metadata
+    _print_progress(7, "Extracting parameters and getting slice lists")
     metadata_param_values_dict_full = get_param_values(metadata=metadata_full, param_names=metadata_param_to_extract) # --> type dict
     metadata_param_values_dict_roi  = get_param_values(metadata=metadata_roi, param_names=metadata_param_to_extract)
     
@@ -284,14 +213,20 @@ if __name__ == "__main__":
     slices_extension = ".tif"
     slices_path_list_full, slices_num_list_full = get_sorted_list_slices_paths(folder_path=args.slices_path_full, extension=slices_extension)
     slices_path_list_roi, slices_num_list_roi   = get_sorted_list_slices_paths(folder_path=args.slices_path_roi, extension=slices_extension)
+
+    if not slices_path_list_full:
+        raise RuntimeError(f"No .tif files found in: {args.slices_path_full}")
+    if not slices_path_list_roi:
+        raise RuntimeError(f"No .tif files found in: {args.slices_path_roi}")
     
     # find the ceter slice along the z dim
+    _print_progress(12, "Reading center slices and detecting circle")
     d_idx_center_slice_full = len(slices_path_list_full)//2
     d_idx_center_slice_roi  = len(slices_path_list_roi)//2
     
     # read the center slice along the z dim
-    d_center_slice_full = read_image(image_path=slices_path_list_full[d_idx_center_slice_full])
-    d_center_slice_roi  = read_image(image_path=slices_path_list_roi[d_idx_center_slice_roi])
+    d_center_slice_full = _read_image_compat(slices_path_list_full[d_idx_center_slice_full])
+    d_center_slice_roi  = _read_image_compat(slices_path_list_roi[d_idx_center_slice_roi])
     
     # find the center slice along h dim
     h_idx_center_slice_full = d_center_slice_full.shape[-2]//2
@@ -365,26 +300,48 @@ if __name__ == "__main__":
     w_end   = w_idx_center_circle_roi + inscribed_cube_roi_voxels["w"]["front_to_center"]
     
     # extract the min and max values from all slices 
+    _print_progress(15, "ROI Pass 1: Finding global min/max")
     global_min, global_max = float("inf"), float("-inf")
     num_slices_roi = crop_d
+    total_roi_p1 = min(len(slices_path_list_roi), crop_d)
+    last_pct = -1
     for i, slice_path_full in enumerate(tqdm(slices_path_list_roi[:crop_d], desc="ROI Pass 1: Finding global min/max")):
         slice_path_roi = slices_path_list_roi[i]
         
-        d_slice_roi = read_image(slice_path_roi).astype(np.float32)
+        d_slice_roi = _read_image_compat(slice_path_roi).astype(np.float32)
         d_slice_roi_cropped = d_slice_roi[h_start:h_end, w_start:w_end]
         
-        global_min = min(global_min, d_slice_roi_cropped.min())
-        global_max = max(global_max, d_slice_roi_cropped.max())
-    
+        # global_min = min(global_min, d_slice_roi_cropped.min())
+        # global_max = max(global_max, d_slice_roi_cropped.max())
+        
+        global_min = min(global_min, np.percentile(d_slice_roi_cropped, 1))
+        global_max = max(global_max, np.percentile(d_slice_roi_cropped, 99))
+
+        # progress within [15, 35]
+        pct = 15 + int(((i + 1) / total_roi_p1) * (35 - 15))
+        if pct != last_pct:
+            _print_progress(pct, "ROI Pass 1")
+            last_pct = pct
+        
+    # Pass 2
+    _print_progress(35, "ROI Pass 2: Cropping ROI Volume")
     d_slice_roi_cropped_array = np.zeros((crop_d, crop_h, crop_w), dtype=np.float32)
+    total_roi_p2 = min(len(slices_path_list_roi), crop_d)
+    last_pct = -1
     for i, slice_path_full in enumerate(tqdm(slices_path_list_roi[:crop_d], desc="ROI Pass 2: Cropping ROI Volume")):
         slice_path_roi = slices_path_list_roi[i]
         
-        d_slice_roi = read_image(slice_path_roi).astype(np.float32)
+        d_slice_roi = _read_image_compat(slice_path_roi).astype(np.float32)
         d_slice_roi_cropped = d_slice_roi[h_start:h_end, w_start:w_end]
         
         d_slice_roi_cropped = ((d_slice_roi_cropped - global_min) / (global_max - global_min)) * 255
         d_slice_roi_cropped_array[i] = d_slice_roi_cropped
+
+        # progress within [35, 55]
+        pct = 35 + int(((i + 1) / total_roi_p2) * (55 - 35))
+        if pct != last_pct:
+            _print_progress(pct, "ROI Pass 2")
+            last_pct = pct
     
     os.makedirs(args.output_cube_roi_dir, exist_ok=True)
     
@@ -395,7 +352,7 @@ if __name__ == "__main__":
     output_cube_roi_path = os.path.join(args.output_cube_roi_dir, "cropped_volume_ROI.tif")
     io.imsave(output_cube_roi_path, d_slice_roi_cropped_array.astype(np.uint8), plugin='tifffile', imagej=True, check_contrast=False)
     
-    del d_slice_roi_cropped_array
+    del d_slice_roi_cropped_array, global_min, global_max
     
     
     #%% crop inscribed cube of Full scan
@@ -421,25 +378,47 @@ if __name__ == "__main__":
     w_end   = w_center + inscribed_cube_full_voxels["w"]["front_to_center"]
     
     # extract the min and max values from all slices 
+    _print_progress(55, "Full Pass 1: Finding global min/max")
     global_min, global_max = float("inf"), float("-inf")
-    
-    for i, slice_path_full in enumerate(tqdm(slices_path_list_full[d_idx_center_slice_full - inscribed_cube_full_voxels["d"]["top_to_center"] : d_idx_center_slice_full + inscribed_cube_full_voxels["d"]["bottom_to_center"]], desc="Full Pass 1: Finding global min/max")):
+    full_range = slices_path_list_full[d_idx_center_slice_full - inscribed_cube_full_voxels["d"]["top_to_center"] : d_idx_center_slice_full + inscribed_cube_full_voxels["d"]["bottom_to_center"]]
+    total_full_p1 = len(full_range)
+    last_pct = -1
+    for i, slice_path_full in enumerate(tqdm(full_range, desc="Full Pass 1: Finding global min/max")):
         
-        d_slice_full = read_image(slice_path_full).astype(np.float32)
+        d_slice_full = _read_image_compat(slice_path_full).astype(np.float32)
         d_slice_full_cropped = d_slice_full[h_start:h_end, w_start:w_end]
         
-        global_min = min(global_min, d_slice_full_cropped.min())
-        global_max = max(global_max, d_slice_full_cropped.max())
-    
-    
-    d_slice_full_cropped_array = np.zeros((crop_d, crop_h, crop_w), dtype=np.float32)
-    for i, slice_path_full in enumerate(tqdm(slices_path_list_full[d_idx_center_slice_full - inscribed_cube_full_voxels["d"]["top_to_center"] : d_idx_center_slice_full + inscribed_cube_full_voxels["d"]["bottom_to_center"]], desc="Full Pass 2: Cropping Full Volume")):
+        # global_min = min(global_min, d_slice_full_cropped.min())
+        # global_max = max(global_max, d_slice_full_cropped.max())
         
-        d_slice_full = read_image(slice_path_full).astype(np.float32)
+        # FIX: use full-cropped (not ROI) when computing percentiles
+        global_min = min(global_min, np.percentile(d_slice_full_cropped, 1))
+        global_max = max(global_max, np.percentile(d_slice_full_cropped, 99))
+
+        # progress within [55, 80]
+        pct = 55 + int(((i + 1) / total_full_p1) * (80 - 55))
+        if pct != last_pct:
+            _print_progress(pct, "Full Pass 1")
+            last_pct = pct
+    
+    # Full Pass 2
+    _print_progress(80, "Full Pass 2: Cropping Full Volume")
+    d_slice_full_cropped_array = np.zeros((crop_d, crop_h, crop_w), dtype=np.float32)
+    total_full_p2 = len(full_range)
+    last_pct = -1
+    for i, slice_path_full in enumerate(tqdm(full_range, desc="Full Pass 2: Cropping Full Volume")):
+        
+        d_slice_full = _read_image_compat(slice_path_full).astype(np.float32)
         d_slice_full_cropped = d_slice_full[h_start:h_end, w_start:w_end]
         
         d_slice_full_cropped = ((d_slice_full_cropped - global_min) / (global_max - global_min)) * 255
         d_slice_full_cropped_array[i] = d_slice_full_cropped
+
+        # progress within [80, 98]
+        pct = 80 + int(((i + 1) / total_full_p2) * (98 - 80))
+        if pct != last_pct:
+            _print_progress(pct, "Full Pass 2")
+            last_pct = pct
     
     os.makedirs(args.output_cube_full_dir, exist_ok=True)
     
@@ -450,33 +429,6 @@ if __name__ == "__main__":
     output_cube_full_path = os.path.join(args.output_cube_full_dir, "cropped_volume_FULL.tif")
     io.imsave(output_cube_full_path, d_slice_full_cropped_array.astype(np.uint8), plugin='tifffile', imagej=True, check_contrast=False)
     
-    del d_slice_full_cropped_array
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
+    del d_slice_full_cropped_array, global_min, global_max
+
+    _print_progress(100, "Finished")

@@ -25,6 +25,7 @@ def read_image(path_image: str) -> np.ndarray:
     Returns:
         np.ndarray: 3D NumPy array (D, H, W) of type float32.
     """
+    print(f"[DEBUG] Reading file here:{path_image}") 
     ext = os.path.splitext(path_image)[-1].lower()
 
     if ext in [".tif", ".tiff"]:

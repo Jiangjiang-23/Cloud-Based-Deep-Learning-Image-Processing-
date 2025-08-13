@@ -1,6 +1,5 @@
 import multiprocessing as mp
 mp.set_start_method("spawn", force=True)
-
 from flask import Blueprint, request, send_file, jsonify, current_app
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
 from marshmallow import Schema, fields, ValidationError
@@ -34,48 +33,9 @@ import signal
 import builtins
 import base64
 import traceback
-
-
-# **********************************************************
-# 放在 auth.py 顶部或 utils.py 中
-
-# class OptStage1:
-#     def __init__(self, base_dir, data):
-#         self.mode = "train"
-#         self.path_image_lr = os.path.join(base_dir, 'lr_preprocessed', 'cropped_volume_FULL.h5')
-#         self.path_image_hr = os.path.join(base_dir, 'hr_preprocessed', 'cropped_volume_ROI.h5')
-#         self.crop_size = int(data.get('crop_size', 64))
-#         self.num_crops = int(data.get('num_crops', 2600))
-#         self.n_epochs = int(data.get('n_epochs', 100))
-#         self.gen_lr = float(data.get('gen_lr', 0.00005))
-#         self.disc_lr = float(data.get('disc_lr', 0.00005))
-#         self.w_cycle_loss = float(data.get('w_cycle_loss', 8.0))
-#         self.w_identity_loss = float(data.get('w_identity_loss', 0.0))
-#         self.gen_numResBlocks = int(data.get('gen_numResBlocks', 6))
-#         self.disc_numInterBlocks = int(data.get('disc_numInterBlocks', 2))
-#         self.train_batch_size = int(data.get('train_batch_size', 4))
-#         self.test_batch_size = int(data.get('test_batch_size', 4))
-#         self.test_ratio = 0.1
-#         self.voxel_size_lr = 10
-#         self.voxel_size_hr = 2.4
-#         self.seed = 2025
-#         self.use_cuda = False
-#         self.gpu_index = 0
-#         self.decay_epoch = 20
-#         self.resume_latest_epoch = False
-#         self.resume_checkpoint_epoch = None
-#         self.test_rate = 100
-#         self.inference_checkpoint_epoch = self.n_epochs
-#         self.inference_image_full_path = self.path_image_lr
-#         self.inference_out_name = "3D_SR"
-#         self.create_training_testing_dataset = True
-#         self.lr_image_channels = 1
-#         self.hr_image_channels = 1
-#         self.gen_baseFilters = 64
-#         self.disc_baseFilters = 64
-
-# **********************************************************
-
+import json, time
+from flask import Response, stream_with_context
+from multiprocessing import Queue as MPQueue
 
 
 
@@ -83,7 +43,6 @@ auth_bp = Blueprint('auth', __name__)
 
 
 # === Schemas ===
-
 class UserRegistrationSchema(Schema):
     username = fields.Str(required=True, validate=lambda x: len(x) >= 3)
     email = fields.Email(required=True)
@@ -91,11 +50,9 @@ class UserRegistrationSchema(Schema):
     confirm_password = fields.Str(required=True,data_key='password_confirm')
     organization = fields.Str(required=False, allow_none=True, load_default="")
 
-
 class UserLoginSchema(Schema):
     email = fields.Email(required=True)
     password = fields.Str(required=True)
-    
 
 # === Helpers ===
 
@@ -105,7 +62,6 @@ def serialize_user(user):
         "username": user["username"],
         "email": user["email"],
         "is_active": user.get("is_active", True),
-        # "is_active": True,
         # 管理员封号 is_active才是false；普通登出不修改is_active
         "organization": user.get("organization", ""),
         "avatarUrl": user.get("avatarUrl", ""),
@@ -505,11 +461,115 @@ def has_tiff_images(folder):
 
 
 
-
 def has_tiff_images(folder):
     return any(fname.lower().endswith(('.tif', '.tiff')) for fname in os.listdir(folder))
 
 
+
+# @auth_bp.route('/run_preprocess', methods=['POST'])
+# @jwt_required()
+# def run_preprocess():
+#     UPLOAD_ROOT = current_app.config['UPLOAD_ROOT']
+    
+#     user_id = get_jwt_identity()
+#     user = mongo.db.users.find_one({'_id': ObjectId(user_id)})
+#     if not user:
+#         return jsonify({'error': 'User not found'}), 404
+
+#     username = user['username']
+#     base_dir   = os.path.join(UPLOAD_ROOT, username)
+
+#     data = request.get_json()
+#     history_id = data.get('history_id')
+#     if not history_id or not re.match(r'^history_\d+$', history_id):
+#         return jsonify({'error': 'Missing or invalid history_id'}), 400
+
+#     history_dir = os.path.join(base_dir, history_id)
+#     if not os.path.exists(history_dir):
+#         return jsonify({'error': 'History directory not found'}), 400
+
+#     lr_dir = os.path.join(history_dir, 'lr')
+#     hr_dir = os.path.join(history_dir, 'hr')
+#     lr_pre = os.path.join(history_dir, 'lr_preprocessed')
+#     hr_pre = os.path.join(history_dir, 'hr_preprocessed')
+#     os.makedirs(lr_pre, exist_ok=True)
+#     os.makedirs(hr_pre, exist_ok=True)
+
+#     metadata_lr = os.path.join(lr_dir, "scan_settings.txt")
+#     metadata_hr = os.path.join(hr_dir, "scan_settings.txt")
+
+#     if not has_tiff_images(lr_dir) or not has_tiff_images(hr_dir):
+#         return jsonify({'error': 'Missing .tif images in lr/ or hr/'}), 400
+
+#     if not os.path.exists(metadata_lr) or not os.path.exists(metadata_hr):
+#         return jsonify({'error': 'Missing scan_settings.txt'}), 400
+
+#     try:
+#         result = run_registration(
+#             slices_path_full=lr_dir,
+#             slices_path_roi=hr_dir,
+#             metadata_path_full=metadata_lr,
+#             metadata_path_roi=metadata_hr,
+#             output_cube_roi_dir=hr_pre,
+#             output_cube_full_dir=lr_pre
+#         )
+
+#         meta_path = os.path.join(history_dir, "metadata.json")
+#         if os.path.exists(meta_path):
+#             with open(meta_path) as f:
+#                 meta = json.load(f)
+#             meta['preprocess-status'] = 'preprocessed'
+#             with open(meta_path, 'w') as f:
+#                 json.dump(meta, f)
+
+#         return jsonify({
+#             'message': 'Preprocessing completed successfully',
+#             'log': result,
+#             'history': history_id
+#         }), 200
+
+#     except RuntimeError as e:
+#         return jsonify({'error': str(e)}), 500
+
+# --- add near the top of your file (if not already present) ---
+import threading
+from app.utils.progress import write_progress  # adjust import path if needed
+# --------------------------------------------------------------
+
+def _preprocess_worker(paths: dict, history_dir: str) -> None:
+    """
+    Background job to run preprocessing and update progress.
+    """
+    try:
+        # Kick off
+        write_progress(history_dir, status="running", percent=1, message="Starting")
+        # Run the external script with streaming progress (run_registration should call write_progress via history_dir)
+        result = run_registration(
+            slices_path_full=paths['lr_dir'],
+            slices_path_roi=paths['hr_dir'],
+            metadata_path_full=paths['metadata_lr'],
+            metadata_path_roi=paths['metadata_hr'],
+            output_cube_roi_dir=paths['hr_pre'],
+            output_cube_full_dir=paths['lr_pre'],
+            circle_roi_radius_margin=0,
+            history_dir=history_dir,  # critical for progress
+        )
+
+        # Mark metadata.json
+        meta_path = os.path.join(history_dir, "metadata.json")
+        if os.path.exists(meta_path):
+            with open(meta_path) as f:
+                meta = json.load(f)
+            meta['preprocess-status'] = 'preprocessed'
+            with open(meta_path, 'w') as f:
+                json.dump(meta, f)
+
+        # Done
+        write_progress(history_dir, status="done", percent=100, message="Completed")
+
+    except Exception as e:
+        # Error path
+        write_progress(history_dir, status="error", percent=100, message=f"Error: {e}")
 
 @auth_bp.route('/run_preprocess', methods=['POST'])
 @jwt_required()
@@ -522,7 +582,7 @@ def run_preprocess():
         return jsonify({'error': 'User not found'}), 404
 
     username = user['username']
-    base_dir   = os.path.join(UPLOAD_ROOT, username)
+    base_dir = os.path.join(UPLOAD_ROOT, username)
 
     data = request.get_json()
     history_id = data.get('history_id')
@@ -549,34 +609,53 @@ def run_preprocess():
     if not os.path.exists(metadata_lr) or not os.path.exists(metadata_hr):
         return jsonify({'error': 'Missing scan_settings.txt'}), 400
 
-    try:
-        result = run_registration(
-            slices_path_full=lr_dir,
-            slices_path_roi=hr_dir,
-            metadata_path_full=metadata_lr,
-            metadata_path_roi=metadata_hr,
-            output_cube_roi_dir=hr_pre,
-            output_cube_full_dir=lr_pre
-        )
+    # Initialize progress as queued
+    write_progress(history_dir, status="running", percent=0, message="Queued")
 
-        meta_path = os.path.join(history_dir, "metadata.json")
-        if os.path.exists(meta_path):
-            with open(meta_path) as f:
-                meta = json.load(f)
-            meta['preprocess-status'] = 'preprocessed'
-            with open(meta_path, 'w') as f:
-                json.dump(meta, f)
+    # Package paths for the worker
+    paths = {
+        'history_dir': history_dir,
+        'lr_dir': lr_dir,
+        'hr_dir': hr_dir,
+        'lr_pre': lr_pre,
+        'hr_pre': hr_pre,
+        'metadata_lr': metadata_lr,
+        'metadata_hr': metadata_hr,
+    }
 
-        return jsonify({
-            'message': 'Preprocessing completed successfully',
-            'log': result,
-            'history': history_id
-        }), 200
+    # Launch background thread
+    t = threading.Thread(target=_preprocess_worker, args=(paths, history_dir), daemon=True)
+    t.start()
 
-    except RuntimeError as e:
-        return jsonify({'error': str(e)}), 500
+    # Return immediately so the frontend can poll /preprocess-progress
+    return jsonify({
+        'message': 'Preprocessing started',
+        'history': history_id
+    }), 202
 
+@auth_bp.route('/preprocess-progress', methods=['GET'])
+@jwt_required()
+def preprocess_progress():
+    UPLOAD_ROOT = current_app.config['UPLOAD_ROOT']
 
+    user_id = get_jwt_identity()
+    user = mongo.db.users.find_one({'_id': ObjectId(user_id)})
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+
+    username = user['username']
+    history_id = request.args.get('history_id', '')
+    if not history_id or not re.match(r'^history_\d+$', history_id):
+        return jsonify({'error': 'Missing or invalid history_id'}), 400
+
+    history_dir = os.path.join(UPLOAD_ROOT, username, history_id)
+    from app.utils.progress import progress_path, write_progress  # local import to avoid circulars
+    p = progress_path(history_dir)
+    if not os.path.exists(p):
+        write_progress(history_dir, status="idle", percent=0, message="Not started")
+    with open(p, "r") as f:
+        data = json.load(f)
+    return jsonify(data), 200
 
 
 @auth_bp.route('/upload-preview', methods=['GET'])  
@@ -842,17 +921,18 @@ def get_default_train_options(stage: str):
         return {
             'stage': 'stage2',
             'n_epochs': 100,
-            'crop_size': 96,
+            'crop_size': 48,
             'num_crops': 2600,
             'gen_lr': 0.00006,
             'disc_lr': 0.00006,
-            'train_batch_size': 4,
-            'test_batch_size': 2,
+            'train_batch_size': 1,
+            'test_batch_size': 1,
             'gen_numResBlocks': 4,
             'disc_numInterBlocks': 2
         }
     else:
         return None
+        
 @auth_bp.route('/train-options', methods=['GET'])
 @jwt_required()
 def get_train_options():
@@ -862,15 +942,194 @@ def get_train_options():
         return jsonify({'error': 'Invalid stage'}), 400
     return jsonify(default_params), 200
 
+def inference_proc_entry(opt, directories, stage_name, q, uid_str, history_id):
+    import sys
+    orig_stdout = sys.stdout
+    # 你的 TeeStdout 需要 4 个参数：orig, q, user_id, history_id
+    sys.stdout = TeeStdout(orig_stdout, q, uid_str, history_id)
+    try:
+        if stage_name == "stage1":
+            from app.Stage_train.Stage1_SuperResolution_SingleDim_1 import inference as _inf_s1
+            print("Starting inference for the yz plane ...")
+            opt.inference_plane = "yz"
+            _inf_s1(opt, directories)
+
+            print("Starting inference for the xz plane ...")
+            opt.inference_plane = "xz"
+            _inf_s1(opt, directories)
+
+        elif stage_name == "stage2":
+            from app.Stage_train.Stage2_Correction_TwoDim_v2_1 import inference as _inf_s2
+            _inf_s2(opt, directories)
+
+        q.put("__INFER_DONE__")
+    except Exception as e:
+        q.put(f"__TRAIN_ERROR__:{str(e)}")
+        raise
+    finally:
+        sys.stdout = orig_stdout
+
+
+class TeeStdout:
+    """把子进程 stdout 同时写回原 stdout、推送到队列，并解析保存进度 + 最新日志"""
+    def __init__(self, orig, q, user_id, history_id):
+        self.orig = orig
+        self.q = q
+        self.user_id = user_id
+        self.history_id = history_id
+
+    def write(self, s):
+        if s:
+            try:
+                for line in s.splitlines():
+                    if line.strip():
+                        self.q.put(line)          # 推给 SSE
+                        self._parse_and_store(line)  # 解析并保存状态
+            except Exception:
+                pass
+        return self.orig.write(s)
+
+    def flush(self):
+        return self.orig.flush()
+
+    def _parse_and_store(self, line):
+        import re
+        key = (str(self.user_id), self.history_id)
+
+        # 解析 [name: value] 指标（可选）
+        metrics = {}
+        for name, val in re.findall(r"\[\s*([A-Za-z0-9_]+)\s*:\s*([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*\]", line):
+            try:
+                metrics[name] = float(val)
+            except Exception:
+                pass
+
+        prev = train_status.get(key, {})
+        state = {
+            "current_epoch": prev.get("current_epoch", 0),
+            "total_epoch":   prev.get("total_epoch",   None),
+            "current_iter":  prev.get("current_iter",  0),
+            "total_iter":    prev.get("total_iter",    0),
+            "last_log":      line,                                  # ✅ 最新一行日志
+            "metrics":       {**prev.get("metrics", {}), **metrics}  # 可选
+        }
+
+        # 解析 Epoch / Batch / Step
+        regexes = [
+            r"Epoch\s+(\d+)\s*/\s*(\d+).*(Iter|Batch|Step)\s+(\d+)\s*/\s*(\d+)",
+            r"epoch[:\s]+(\d+)\s*/\s*(\d+).*?batch[:\s]+(\d+)\s*/\s*(\d+)",
+            r"epoch\s+(\d+)\s+of\s+(\d+).*?step\s+(\d+)\s*/\s*(\d+)",
+        ]
+        for pat in regexes:
+            m = re.search(pat, line, re.IGNORECASE)
+            if m:
+                try:
+                    e, et, i, it = map(int, [m[1], m[2], m[4], m[5]])
+                    state.update({
+                        "current_epoch": e,
+                        "total_epoch":   et,
+                        "current_iter":  i,
+                        "total_iter":    it
+                    })
+                except Exception:
+                    pass
+                break
+
+        # 仅有 [Iterations N] 的情况（无总数）
+        m2 = re.search(r"\[\s*Iterations?\s+(\d+)\s*\]", line, re.IGNORECASE)
+        if m2:
+            try:
+                state["current_iter"] = int(m2.group(1))
+            except Exception:
+                pass
+
+        train_status[key] = state
+
+
+
+
+
 # 全局变量：记录所有训练任务的进程
 train_processes = {}
+train_log_queues = {}   # key: (user_id_str, history_id) -> MPQueue()
+train_status = {}  
+# 存储推理日志的队列
+inference_log_queues = {}
+inference_processes = {}
 
-def run_training_wrapper(opt, directories, stage):
-    if stage == "stage1":
-        train_stage1_func(opt, directories)
-    elif stage == "stage2":
-        builtins.opt = opt
-        train_stage2_func(opt, directories)
+
+
+
+def run_training_wrapper(opt, directories, stage, log_q, user_id, history_id, mode="train"):
+    import sys, os, time
+    orig_stdout, orig_err = sys.stdout, sys.stderr
+    sys.stdout = TeeStdout(orig_stdout, log_q, user_id, history_id)
+    sys.stderr = TeeStdout(orig_err, log_q, user_id, history_id)  # ← 新增
+
+    key = (str(user_id), history_id)
+
+    try:
+        if mode == "train":
+            # ====== 原来的训练逻辑 ======
+            if stage == "stage1":
+                train_stage1_func(opt, directories)
+            elif stage == "stage2":
+                builtins.opt = opt
+                train_stage2_func(opt, directories)
+            # 通知 SSE 结束（保持和训练一致）
+            log_q.put("__TRAIN_DONE__")
+
+        else:
+            # ====== 推理：像训练一样向队列写“进度”，供前端显示 ======
+            # 这里给一个两步的可视化进度（stage1: yz -> xz；stage2: 单步）
+            # 同时把状态写入 train_status，前端也可用 /train-progress 读到 last_log
+            from app.Stage_train.Stage1_SuperResolution_SingleDim_1 import inference as inf1
+            from app.Stage_train.Stage2_Correction_TwoDim_v2_1 import inference as inf2
+
+            # 初始化“推理进行中”的状态（用 iteration 来承载）
+            train_status[key] = {
+                **train_status.get(key, {}),
+                "phase": "inference",
+                "current_epoch": 0, "total_epoch": 0,   # 推理没有 epoch
+                "current_iter": 0, "total_iter": 2 if stage == "stage1" else 1,
+                "last_log": "inference started"
+            }
+
+            if stage == "stage1":
+                # step 1/2 - yz
+                log_q.put("INFER_PROGRESS 1/2 yz")
+                train_status[key]["current_iter"] = 1
+                train_status[key]["last_log"] = "inference yz started"
+                opt.inference_plane = "yz"
+                inf1(opt, directories)
+
+                # step 2/2 - xz
+                log_q.put("INFER_PROGRESS 2/2 xz")
+                train_status[key]["current_iter"] = 2
+                train_status[key]["last_log"] = "inference xz started"
+                opt.inference_plane = "xz"
+                inf1(opt, directories)
+
+            elif stage == "stage2":
+                log_q.put("INFER_PROGRESS 1/1 final")
+                train_status[key]["current_iter"] = 1
+                train_status[key]["last_log"] = "inference stage2 started"
+                inf2(opt, directories)
+
+            # 结束
+            log_q.put("__TRAIN_DONE__")   # 复用训练的结束信号，让现有前端能自动关闭 SSE
+            train_status[key]["last_log"] = "inference finished"
+
+    except Exception as e:
+        # 训练/推理出错都一致地抛到 SSE
+        log_q.put(f"__{mode.upper()}_ERROR__:{str(e)}")
+        raise
+    finally:
+        sys.stdout = orig_stdout
+        sys.stderr = orig_err
+
+
+
 
 class Opt:
     pass
@@ -896,6 +1155,33 @@ def run_train_stage():
             return jsonify({'error': 'Invalid history_id'}), 400
 
         base_dir = os.path.join(current_app.config['UPLOAD_ROOT'], username, history_id)
+
+        # Store training parameters in metadata.json
+        metadata_path = os.path.join(base_dir, 'metadata.json')
+        if os.path.exists(metadata_path):
+            with open(metadata_path, 'r') as f:
+                metadata = json.load(f)
+        else:
+            metadata = {}
+        
+        # Store the training parameters for this stage
+        stage_key = f'{stage}_params'
+        metadata[stage_key] = {
+            'n_epochs': int(data.get('n_epochs', 100)),
+            'crop_size': int(data.get('crop_size', 16 if stage == 'stage1' else 24)),
+            'num_crops': int(data.get('num_crops', 2600)),
+            'gen_lr': float(data.get('gen_lr', 0.00005 if stage == 'stage1' else 0.00006)),
+            'disc_lr': float(data.get('disc_lr', 0.00005 if stage == 'stage1' else 0.00006)),
+            'w_cycle_loss': float(data.get('w_cycle_loss', 8.0)),
+            'w_identity_loss': float(data.get('w_identity_loss', 0.0)),
+            'train_batch_size': int(data.get('train_batch_size', 4)),
+            'test_batch_size': int(data.get('test_batch_size', 4 if stage == 'stage1' else 2)),
+            'gen_numResBlocks': int(data.get('gen_numResBlocks', 6 if stage == 'stage1' else 4)),
+            'disc_numInterBlocks': int(data.get('disc_numInterBlocks', 2)),
+        }
+        
+        with open(metadata_path, 'w') as f:
+            json.dump(metadata, f, indent=2)
 
         # === Stage 1 ===
         if stage == 'stage1':
@@ -965,8 +1251,8 @@ def run_train_stage():
                 opt.crop_size = int(data.get('crop_size', 96))
                 opt.num_crops = int(data.get('num_crops', 2600))
                 opt.test_ratio = 0.1
-                opt.train_batch_size = int(data.get('train_batch_size', 4))
-                opt.test_batch_size = int(data.get('test_batch_size', 2))
+                opt.train_batch_size = int(data.get('train_batch_size', 1))
+                opt.test_batch_size = int(data.get('test_batch_size', 1))
                 opt.gen_in_channels = 1
                 opt.gen_baseFilters = 64
                 opt.gen_numResBlocks = int(data.get('gen_numResBlocks', 4))
@@ -1006,11 +1292,35 @@ def run_train_stage():
 
             # ******** debug 3 ************ 改成opt 而不是 Opt(), 对象已实例化
             # process = Process(target=run_training_wrapper, args=(Opt(), directories, stage))
-            process = Process(target=run_training_wrapper, args=(opt, directories, stage))
+          
+            # process = Process(target=run_training_wrapper, args=(opt, directories, stage))
+            # process.start()
+            # train_processes[(str(user['_id']), history_id)] = process
+
+# ……你已构造好 opt / directories 之后
+
+# 创建并记录进程 + 队列
+            log_q = MPQueue()
+            key = (str(user['_id']), history_id)
+
+            # 初始化实时状态（让前端立刻有 total_epoch；batch 未知先置 0）
+            train_status[key] = {
+                "current_epoch": 0,
+                "total_epoch": int(getattr(opt, "n_epochs", 100)),  # ✅ 修正
+                "current_iter":  0,
+                "total_iter":    0,
+                "last_log":      "",
+                "metrics":       {}
+            }
+
+            process = Process(target=run_training_wrapper, args=(opt, directories, stage, log_q, str(user['_id']), history_id))
             process.start()
-            train_processes[(str(user['_id']), history_id)] = process
+
+            train_processes[key]  = process
+            train_log_queues[key] = log_q
 
             return jsonify({'message': f'{stage} training started'}), 200
+
 
         except Exception as e:
             print("❌ Error running training process")
@@ -1021,14 +1331,68 @@ def run_train_stage():
         print("❌ Global error in /api/train-stage")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
+    
 
-# ------------------------- Inference API ------------------------- #
+
+
+
+from flask_jwt_extended import decode_token
+from flask_jwt_extended.exceptions import JWTDecodeError
+
+@auth_bp.route('/train-stream', methods=['GET'])
+def train_stream():
+    history_id = request.args.get('history_id', '')
+    token = request.args.get('token', '')
+
+    # 校验 history_id
+    if not history_id or not re.match(r'^history_\d+$', history_id):
+        return jsonify({'error': 'Invalid history_id'}), 400
+
+    if not token:
+        return jsonify({'error': 'Missing token'}), 401
+    try:
+        decoded_token = decode_token(token)
+        user_id = decoded_token['sub']
+    except Exception:
+        return jsonify({'error': 'Invalid token'}), 401
+
+    # 查找用户
+    user = mongo.db.users.find_one({'_id': ObjectId(user_id)})
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+
+    key = (str(user['_id']), history_id)
+    log_q = train_log_queues.get(key)
+    if log_q is None:
+        return jsonify({'error': 'No active training log for this history'}), 404
+
+    def gen():
+        last_heartbeat = time.time()
+        while True:
+            try:
+                line = log_q.get(timeout=1)
+                yield f"data: {json.dumps({'line': line})}\n\n"
+                if line == "__TRAIN_DONE__":
+                    break
+            except Exception:
+                # 心跳防断开
+                if time.time() - last_heartbeat > 15:
+                    yield "event: ping\ndata: {}\n\n"
+                    last_heartbeat = time.time()
+        yield "event: end\ndata: {}\n\n"
+
+    return Response(stream_with_context(gen()), mimetype='text/event-stream')
+
+
+
+
+
+
+
 @auth_bp.route("/inference", methods=["POST"])
 @jwt_required()
 def run_inference():
-
     try:
-        # ---------- 0. 基础校验 ----------
         user_id = get_jwt_identity()
         user = mongo.db.users.find_one({"_id": ObjectId(user_id)})
         if not user:
@@ -1038,174 +1402,162 @@ def run_inference():
         data = request.json or {}
         stage = data.get("stage", "stage1").lower()
         history_id = data.get("history_id")
-        checkpoint_epoch = data.get("checkpoint_epoch")        # int | None
-        print(stage)
-        print(history_id)
-        print(checkpoint_epoch)
+        checkpoint_epoch = data.get("checkpoint_epoch")
 
         if not history_id or not re.match(r"^history_\d+$", history_id):
             return jsonify({"error": "Invalid history_id"}), 400
 
         base_dir = os.path.join(current_app.config["UPLOAD_ROOT"], username, history_id)
-        
 
-        # ---------- 1. Stage-1 ----------
-        if stage == "stage1":
-            opt = Opt()
-            from app.Stage_train.Stage1_SuperResolution_SingleDim_1 import (
-                inference as inference_stage1,
-            )
-            default_opt = get_default_train_options("stage1")
+        # 获取或创建 log 队列
+        key = (str(user["_id"]), history_id)
+        log_q = train_log_queues.get(key)
+        if log_q is None:
+            log_q = MPQueue()
+            train_log_queues[key] = log_q
 
-            # ① 找出 checkpoints 目录及“最新” epoch
-            checkpoint_dir = os.path.join(base_dir, "checkpoints", "Stage1")
-            if not os.path.isdir(checkpoint_dir):
-                return jsonify({"error": f"No checkpoint dir: {checkpoint_dir}"}), 400
+        import sys
+        orig_stdout = sys.stdout
+        sys.stdout = TeeStdout(orig_stdout, log_q, user["_id"], history_id)
 
-            # 列出所有形如 12.pt 的文件，取最大数字
-            pt_files = [
-                f for f in os.listdir(checkpoint_dir)
-                if f.endswith(".pt") and f[:-3].isdigit()
-            ]
-            latest_epoch = max((int(f[:-3]) for f in pt_files), default=None)
+        try:
+            if stage == "stage1":
+                from app.Stage_train.Stage1_SuperResolution_SingleDim_1 import inference as inference_stage1
+                default_opt = get_default_train_options("stage1")
 
-            # 前端若传了 checkpoint_epoch 就用它，否则用 latest_epoch
-            target_epoch = checkpoint_epoch if checkpoint_epoch is not None else latest_epoch
-            if target_epoch is None:
-                return jsonify({"error": "No checkpoint found in Stage1"}), 400
+                checkpoint_dir = os.path.join(base_dir, "checkpoints", "Stage1")
+                pt_files = [f for f in os.listdir(checkpoint_dir) if f.endswith(".pt") and f[:-3].isdigit()]
+                latest_epoch = max((int(f[:-3]) for f in pt_files), default=None)
+                target_epoch = checkpoint_epoch if checkpoint_epoch is not None else latest_epoch
+                if target_epoch is None:
+                    print("__TRAIN_ERROR__:No checkpoint found in Stage1")
+                    return jsonify({"error": "No checkpoint found in Stage1"}), 400
 
-            # ② 定义 Opt —— 把 target_epoch 写进去
+                opt = Opt()
+                opt.mode = "inference"
+                opt.seed = 2025
+                opt.use_cuda = True
+                opt.gpu_index = 0
+                opt.inference_image_full_path = os.path.join(base_dir, "lr_preprocessed", "cropped_volume_FULL.h5")
+                opt.path_image_hr = os.path.join(base_dir, "hr_preprocessed", "cropped_volume_ROI.h5")
+                opt.voxel_size_lr = 10
+                opt.voxel_size_hr = 2.4
+                opt.inference_out_name = "3D_SR"
+                opt.inference_checkpoint_epoch = target_epoch
+                opt.create_training_testing_dataset = True
+                opt.test_ratio = 0.10
 
-            # --- 运行设置 ---
-            opt.mode = "inference"
-            opt.seed = 2025
-            opt.use_cuda = True
-            opt.gpu_index = 0
+                # training options
+                opt.crop_size           = default_opt["crop_size"]
+                opt.num_crops           = default_opt["num_crops"]
+                opt.gen_lr              = default_opt["gen_lr"]
+                opt.disc_lr             = default_opt["disc_lr"]
+                opt.w_cycle_loss        = default_opt["w_cycle_loss"]
+                opt.w_identity_loss     = default_opt["w_identity_loss"]
+                opt.train_batch_size    = default_opt["train_batch_size"]
+                opt.test_batch_size     = default_opt["test_batch_size"]
+                opt.gen_numResBlocks    = default_opt["gen_numResBlocks"]
+                opt.disc_numInterBlocks = default_opt["disc_numInterBlocks"]
+                opt.lr_image_channels   = 1
+                opt.hr_image_channels   = 1
+                opt.test_rate           = 1000
+                opt.gen_baseFilters     = 64
 
-            # --- 数据路径 ---
-            opt.inference_image_full_path = os.path.join(
-                base_dir, "lr_preprocessed", "cropped_volume_FULL.h5"
-            )
-            opt.path_image_hr = os.path.join(
-                base_dir, "hr_preprocessed", "cropped_volume_ROI.h5"
-            )
+                directories = {
+                    "checkpoints_dir": checkpoint_dir,
+                    "inference_out_dir": os.path.join(base_dir, "Inference", "Stage1"),
+                }
+                os.makedirs(directories["inference_out_dir"], exist_ok=True)
 
-            # --- 体素尺寸 & 其它 ---
-            opt.voxel_size_lr = 10
-            opt.voxel_size_hr = 2.4
-            opt.inference_out_name = "3D_SR"
-            opt.inference_checkpoint_epoch = target_epoch         # ← 改好了
-            opt.inference_plane = None                            # yz / xz 时再覆盖
+                opt.inference_checkpoint_path = os.path.join(checkpoint_dir, f"{target_epoch}.pt")
+                assert os.path.exists(opt.inference_image_full_path), "LR volume missing"
+                assert os.path.exists(opt.inference_checkpoint_path), "checkpoint missing"
 
-            # 是否需要重新裁切生成训练/测试数据集
-            opt.create_training_testing_dataset = True
-            opt.test_ratio = 0.10
+                print("Starting inference for the yz plane ...")
+                opt.inference_plane = "yz"
+                inference_stage1(opt, directories)
 
-            # --- 网络/训练超参（保持与训练期一致即可） ---
-            opt.crop_size           = default_opt["crop_size"]
-            opt.num_crops           = default_opt["num_crops"]
-            opt.gen_lr              = default_opt["gen_lr"]
-            opt.disc_lr             = default_opt["disc_lr"]
-            opt.w_cycle_loss        = default_opt["w_cycle_loss"]
-            opt.w_identity_loss     = default_opt["w_identity_loss"]
-            opt.train_batch_size    = default_opt["train_batch_size"]
-            opt.test_batch_size     = default_opt["test_batch_size"]
-            opt.gen_numResBlocks    = default_opt["gen_numResBlocks"]
-            opt.disc_numInterBlocks = default_opt["disc_numInterBlocks"]
-            opt.lr_image_channels   = 1
-            opt.hr_image_channels   = 1
-            opt.test_rate           = 1000
-            opt.gen_baseFilters = 64
+                print("Starting inference for the xz plane ...")
+                opt.inference_plane = "xz"
+                inference_stage1(opt, directories)
 
-            # ③ 目录 & 路径检查
-            directories = {
-                "checkpoints_dir": checkpoint_dir,
-                "inference_out_dir": os.path.join(base_dir, "Inference", "Stage1"),
-            }
-            os.makedirs(directories["inference_out_dir"], exist_ok=True)
+            elif stage == "stage2":
+                from app.Stage_train.Stage2_Correction_TwoDim_v2_1 import inference as inference_stage2
+                default_opt = get_default_train_options("stage2")
 
-            opt.inference_checkpoint_path = os.path.join(
-                checkpoint_dir, f"{opt.inference_checkpoint_epoch}.pt"
-            )
-            assert os.path.exists(opt.inference_image_full_path), "LR 体数据不存在！"
-            assert os.path.exists(opt.inference_checkpoint_path), "指定 checkpoint 不存在！"
+                opt = Opt()
+                opt.mode = "inference"
+                opt.seed = 2025
+                opt.use_cuda = True
+                opt.gpu_index = 0
+                opt.create_training_testing_dataset = False
+                opt.path_image_yz = os.path.join(base_dir, "Inference", "Stage1", "3D_SR_yz.h5")
+                opt.path_image_xz = os.path.join(base_dir, "Inference", "Stage1", "3D_SR_xz.h5")
+                opt.crop_size           = default_opt["crop_size"]
+                opt.num_crops           = default_opt["num_crops"]
+                opt.gen_in_channels     = 1
+                opt.gen_baseFilters     = 64
+                opt.gen_numResBlocks    = default_opt["gen_numResBlocks"]
+                opt.disc_baseFilters    = 64
+                opt.disc_numInterBlocks = default_opt["disc_numInterBlocks"]
+                opt.gen_lr              = default_opt["gen_lr"]
+                opt.disc_lr             = default_opt["disc_lr"]
+                opt.train_batch_size    = default_opt["train_batch_size"]
+                opt.test_batch_size     = default_opt["test_batch_size"]
+                opt.inference_out_name         = "3D_Final"
+                opt.inference_checkpoint_epoch = checkpoint_epoch or default_opt["n_epochs"]
+                opt.test_rate                  = 1000
 
-            # --------- yz 平面 ---------
-            opt.inference_plane = "yz"
-            inference_stage1(opt, directories)
+                directories = {
+                    "checkpoints_dir": os.path.join(base_dir, "checkpoints", "Stage2"),
+                    "inference_out_dir": os.path.join(base_dir, "Inference", "Stage2"),
+                }
+                os.makedirs(directories["inference_out_dir"], exist_ok=True)
 
-            # --------- xz 平面 ---------
-            opt.inference_plane = "xz"
-            inference_stage1(opt, directories)
+                opt.inference_checkpoint_path = os.path.join(
+                    directories["checkpoints_dir"], f"{opt.inference_checkpoint_epoch}.pt"
+                )
+                for p in (opt.path_image_yz, opt.path_image_xz, opt.inference_checkpoint_path):
+                    assert os.path.exists(p), f"Missing: {p}"
 
-        elif stage == "stage2":
-            opt = Opt()
-            from app.Stage_train.Stage2_Correction_TwoDim_v2_1 import (
-                inference as inference_stage2,
-            )
 
-            default_opt = get_default_train_options("stage2")
+                orig_stdout = sys.stdout
+                sys.stdout = TeeStdout(orig_stdout, log_q, str(user['_id']), history_id)
+                try:
+                    print("Starting inference for Stage-2 ...", flush=True)
+                    inference_stage2(opt, directories)
+                    print("__INFER_DONE__", flush=True)
+                except Exception as e:
+                    print(f"__TRAIN_ERROR__:{e}", flush=True)
+                    raise
+                finally:
+                    sys.stdout = orig_stdout
 
-            # --- 运行设置 ---
-            opt.mode = "inference"
-            opt.seed = 2025
-            opt.use_cuda = True
-            opt.gpu_index = 0
+            else:
+                print("__TRAIN_ERROR__:Invalid stage")
+                return jsonify({"error": "Invalid stage"}), 400
 
-            # --- 输入（来自 Stage-1 输出） ---
-            opt.create_training_testing_dataset = False
-            opt.path_image_yz = os.path.join(base_dir, "Inference", "Stage1", "3D_SR_yz.h5")
-            opt.path_image_xz = os.path.join(base_dir, "Inference", "Stage1", "3D_SR_xz.h5")
+            print("__INFER_DONE__")
+            return jsonify({"message": f"{stage} inference complete"}), 200
 
-            # --- 网络/数据尺寸 ---
-            opt.crop_size           = default_opt["crop_size"]          # 96
-            opt.num_crops           = default_opt["num_crops"]
-            opt.gen_in_channels     = 1
-            opt.gen_baseFilters     = 64
-            opt.gen_numResBlocks    = default_opt["gen_numResBlocks"]   # 4
-            opt.disc_baseFilters    = 64
-            opt.disc_numInterBlocks = default_opt["disc_numInterBlocks"]
+        except AssertionError as e:
+            print(f"__TRAIN_ERROR__:{str(e)}")
+            return jsonify({"error": str(e)}), 400
+        except Exception as e:
+            print(f"__TRAIN_ERROR__:{str(e)}")
+            current_app.logger.error(traceback.format_exc())
+            return jsonify({"error": str(e)}), 500
+        finally:
+            sys.stdout = orig_stdout
 
-            # --- 训练期参数（推理不用，但保留方便一致性） ---
-            opt.gen_lr           = default_opt["gen_lr"]
-            opt.disc_lr          = default_opt["disc_lr"]
-            opt.train_batch_size = default_opt["train_batch_size"]
-            opt.test_batch_size  = default_opt["test_batch_size"]
-
-            # --- 输出 ---
-            opt.inference_out_name         = "3D_Final"
-            opt.inference_checkpoint_epoch = checkpoint_epoch or default_opt["n_epochs"]
-            opt.test_rate                  = 1000
-
-            directories = {
-                "checkpoints_dir": os.path.join(base_dir, "checkpoints", "Stage2"),
-                "inference_out_dir": os.path.join(base_dir, "Inference", "Stage2"),
-            }
-            os.makedirs(directories["inference_out_dir"], exist_ok=True)
-
-            # 路径检查
-            opt.inference_checkpoint_path = os.path.join(
-                directories["checkpoints_dir"], f"{opt.inference_checkpoint_epoch}.pt"
-            )
-            for p in (opt.path_image_yz, opt.path_image_xz, opt.inference_checkpoint_path):
-                assert os.path.exists(p), f"lack: {p}"
-
-            # 执行推理
-            inference_stage2(opt, directories)
-
-        else:
-            return jsonify({"error": "Invalid stage"}), 400
-
-        return jsonify({"message": f"{stage} inference complete"}), 200
-
-    # ---------- 全局异常 ----------
-    except AssertionError as e:
-        # 自定义断言错误 → 400
-        return jsonify({"error": str(e)}), 400
     except Exception as e:
-        # 记录完整回溯，返回 500
         current_app.logger.error(traceback.format_exc())
         return jsonify({"error": str(e)}), 500
+
+
+
+
+
 
 #stop_logic
 @auth_bp.route('/stop-training', methods=['POST'])
@@ -1245,6 +1597,7 @@ def stop_training():
         return jsonify({'error': f'Failed to stop process: {str(e)}'}), 500
     
 
+
 # resume-training
 @auth_bp.route('/resume-training', methods=['POST'])
 @jwt_required()
@@ -1255,8 +1608,8 @@ def resume_training():
         return jsonify({'error': 'User not found'}), 404
 
     username = user['username']
-    data = request.get_json()
-    stage = data.get('stage', 'stage1')
+    data = request.get_json() or {}
+    stage = (data.get('stage', 'stage1') or 'stage1').lower()
     history_id = data.get('history_id')
 
     if not history_id or not re.match(r'^history_\d+$', history_id):
@@ -1264,37 +1617,51 @@ def resume_training():
 
     base_dir = os.path.join(current_app.config['UPLOAD_ROOT'], username, history_id)
 
+    # —— 选定 checkpoints 目录 ——
+    if stage == 'stage1':
+        checkpoints_dir = os.path.join(base_dir, "checkpoints", "Stage1")
+    elif stage == 'stage2':
+        checkpoints_dir = os.path.join(base_dir, "checkpoints", "Stage2")
+    else:
+        return jsonify({'error': 'Invalid stage'}), 400
+
+    # —— 找最新 checkpoint ——
+    checkpoint_files = [f for f in os.listdir(checkpoints_dir) if f.endswith(".pt") and f[:-3].isdigit()]
+    if not checkpoint_files:
+        return jsonify({'error': 'No checkpoint file found'}), 404
+    latest_epoch = max(int(f[:-3]) for f in checkpoint_files)
+
+    # —— 解析总轮数（不再默认为 100） ——
+    def _resolve_total_epochs(stage_name: str) -> int:
+        val = data.get('n_epochs')
+        if isinstance(val, (int, float)) or (isinstance(val, str) and str(val).isdigit()):
+            return int(val)
+        key = (str(user['_id']), history_id)
+        st = train_status.get(key, {})
+        prev = st.get('total_epoch')
+        if isinstance(prev, (int, float)) and prev:
+            return int(prev)
+        meta_path = os.path.join(base_dir, 'metadata.json')
+        if os.path.exists(meta_path):
+            try:
+                with open(meta_path) as f:
+                    meta = json.load(f)
+                meta_total = (meta.get('train_options', {}).get(stage_name, {}).get('n_epochs'))
+                if isinstance(meta_total, (int, float)) or (isinstance(meta_total, str) and str(meta_total).isdigit()):
+                    return int(meta_total)
+            except Exception:
+                pass
+        return int(get_default_train_options(stage_name)['n_epochs'])
+
     try:
-        
         if stage == 'stage1':
-            checkpoints_dir = os.path.join(base_dir, "checkpoints", "Stage1")
-        elif stage == 'stage2':
-            checkpoints_dir = os.path.join(base_dir, "checkpoints", "Stage2")
-        else:
-            return jsonify({'error': 'Invalid stage'}), 400
-
-        
-        checkpoint_files = [
-            f for f in os.listdir(checkpoints_dir)
-            if f.endswith(".pt") and f[:-3].isdigit()
-        ]
-
-        if not checkpoint_files:
-            return jsonify({'error': 'No checkpoint file found'}), 404
-
-        latest_epoch = max(int(f[:-3]) for f in checkpoint_files)
-
-        
-        if stage == 'stage1':
-            # class Opt:
-            # ******** debug 4 ********** 所有的class Opt 改成 opt
             opt = Opt()
             opt.mode = "train"
             opt.path_image_lr = os.path.join(base_dir, 'lr_preprocessed', 'cropped_volume_FULL.h5')
             opt.path_image_hr = os.path.join(base_dir, 'hr_preprocessed', 'cropped_volume_ROI.h5')
             opt.crop_size = int(data.get('crop_size', 64))
             opt.num_crops = int(data.get('num_crops', 2600))
-            opt.n_epochs = int(data.get('n_epochs', 100))
+            opt.n_epochs = _resolve_total_epochs('stage1')          # ✅
             opt.gen_lr = float(data.get('gen_lr', 0.00005))
             opt.disc_lr = float(data.get('disc_lr', 0.00005))
             opt.w_cycle_loss = float(data.get('w_cycle_loss', 8.0))
@@ -1312,7 +1679,7 @@ def resume_training():
             opt.decay_epoch = 20
             opt.resume_latest_epoch = False
             opt.test_rate = 100
-            opt.inference_checkpoint_epoch = opt.n_epochs
+            opt.inference_checkpoint_epoch = opt.n_epochs           # ✅
             opt.inference_image_full_path = opt.path_image_lr
             opt.inference_out_name = "3D_SR"
             opt.create_training_testing_dataset = True
@@ -1321,7 +1688,6 @@ def resume_training():
             opt.gen_baseFilters = 64
             opt.disc_baseFilters = 64
             opt.resume_checkpoint_epoch = latest_epoch
-
 
             directories = {
                 "checkpoints_dir": checkpoints_dir,
@@ -1332,7 +1698,6 @@ def resume_training():
             }
 
         elif stage == 'stage2':
-            # class Opt:
             opt = Opt()
             opt.resume_checkpoint_epoch = latest_epoch
             opt.mode = "train"
@@ -1345,8 +1710,8 @@ def resume_training():
             opt.crop_size = int(data.get('crop_size', 96))
             opt.num_crops = int(data.get('num_crops', 2600))
             opt.test_ratio = 0.1
-            opt.train_batch_size = int(data.get('train_batch_size', 4))
-            opt.test_batch_size = int(data.get('test_batch_size', 2))
+            opt.train_batch_size = int(data.get('train_batch_size', 1))
+            opt.test_batch_size = int(data.get('test_batch_size', 1))
             opt.gen_in_channels = 1
             opt.gen_baseFilters = 64
             opt.gen_numResBlocks = int(data.get('gen_numResBlocks', 4))
@@ -1356,9 +1721,9 @@ def resume_training():
             opt.disc_lr = float(data.get('disc_lr', 0.00006))
             opt.decay_epoch = 20
             opt.resume_latest_epoch = False
-            opt.n_epochs = int(data.get('n_epochs', 100))
+            opt.n_epochs = _resolve_total_epochs('stage2')          # ✅
             opt.test_rate = 100
-            opt.inference_checkpoint_epoch = opt.n_epochs
+            opt.inference_checkpoint_epoch = opt.n_epochs           # ✅
             opt.inference_out_name = "3D_Final"
 
             directories = {
@@ -1369,20 +1734,34 @@ def resume_training():
                 "inference_out_dir": os.path.join(base_dir, "Inference", "Stage2"),
             }
 
-        
         for d in directories.values():
             os.makedirs(d, exist_ok=True)
 
-        # ********** debug 5 ********** 所有的 process初始化，arg 的 opt要改
-        # 应该也就是一个train 一个inference了
-        process = Process(target=run_training_wrapper, args=(opt, directories, stage))
+        log_q = MPQueue()
+        key = (str(user['_id']), history_id)
+
+        # ✅ 播种/刷新实时状态（用 latest_epoch 和真实 total_epoch）
+        train_status[key] = {
+            "current_epoch": latest_epoch,
+            "total_epoch":   int(opt.n_epochs),
+            "current_iter":  0,
+            "total_iter":    0,
+            "last_log":      f"resuming from checkpoint {latest_epoch}",
+            "metrics":       {}
+        }
+
+        process = Process(target=run_training_wrapper,
+                          args=(opt, directories, stage, log_q, str(user['_id']), history_id))
         process.start()
-        train_processes[(str(user['_id']), history_id)] = process
+
+        train_processes[key]  = process
+        train_log_queues[key] = log_q
 
         return jsonify({'message': f'{stage} resume training from checkpoint {latest_epoch} started'}), 200
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
 
 # show test image logic
 @auth_bp.route('/get-latest-test-image', methods=['POST'])
@@ -1414,11 +1793,6 @@ def get_latest_test_image():
         key=os.path.getmtime,
         reverse=True
     )
-    #print("sr_images path11111111111")
-    #print("*********sr_images path11111111111 all*********", sr_images)
-    #print("***********sr_images path list:*********")
-    #for img in sr_images:
-        #print(img)
 
     
     if not sr_images: # if sr_images (which is a list) is empty
@@ -1435,46 +1809,59 @@ def get_latest_test_image():
         'filename': os.path.basename(latest_path)
     }), 200
 
+
 @auth_bp.route('/train-progress', methods=['GET'])
 @jwt_required()
 def train_progress():
-    history_id = request.args.get('history_id', '')
-    stage = request.args.get('stage', 'stage1')
-
-    if not history_id or not re.match(r'^history_\d+$', history_id):
-        return jsonify({'error': 'Invalid history_id'}), 400
+    history_id = request.args.get('history_id','').strip()
+    stage = (request.args.get('stage','stage1') or 'stage1').lower()
 
     user_id = get_jwt_identity()
     user = mongo.db.users.find_one({'_id': ObjectId(user_id)})
-    if not user:
-        return jsonify({'error': 'User not found'}), 404
 
-    username = user['username']
-    base_dir = os.path.join(current_app.config['UPLOAD_ROOT'], username, history_id)
-    chage_stage = stage[0].upper() + stage[1:]
-    checkpoint_dir = os.path.join(base_dir, "checkpoints", chage_stage)
-    # ✅ 获取 total_epoch
-    default_opts = get_default_train_options(stage)
-    total_epoch = default_opts['n_epochs'] if default_opts else None
-    print(checkpoint_dir)
-    if not os.path.exists(checkpoint_dir):
-        print("问题在这111")
-        return jsonify({'current_epoch': 0, 'total_epoch':total_epoch }), 200
+    key = (str(user['_id']), history_id)
+    # 既看队列也看进程是否存活，避免误判
+    running = (key in train_log_queues) or (
+        key in train_processes and train_processes[key].is_alive()
+    )
 
-    pt_files = [f for f in os.listdir(checkpoint_dir) if f.endswith('.pt') and f[:-3].isdigit()]
-    if not pt_files:
-        max_epoch = 0
-    else:
-        max_epoch = max(int(f[:-3]) for f in pt_files)
+    if running:
+        st = train_status.get(key, {})
+        return jsonify({
+            "stage": stage,
+            "running": True,
+            "current_epoch": int(st.get("current_epoch") or 0),
+            "total_epoch": int(st.get("total_epoch") or 0),
+            "current_iter": int(st.get("current_iter") or 0),
+            "total_iter": int(st.get("total_iter") or 0),
+            "last_log": st.get("last_log") or ""
+        }), 200
 
-    # ✅ 获取 total_epoch
-    default_opts = get_default_train_options(stage)
-    
-    print(max_epoch)
-    print("问题在这吗")
-    print(total_epoch)
+    # 只有不在跑时，才用 checkpoint 兜底
+    base_dir = os.path.join(current_app.config['UPLOAD_ROOT'], user['username'], history_id)
+    stage_cap = stage[0].upper() + stage[1:]
+    ckpt_dir = os.path.join(base_dir, "checkpoints", stage_cap)
 
-    return jsonify({'current_epoch': max_epoch, 'total_epoch': total_epoch}), 200
+    current_epoch = 0
+    if os.path.isdir(ckpt_dir):
+        pts = [f for f in os.listdir(ckpt_dir) if f.endswith('.pt') and f[:-3].isdigit()]
+        if pts:
+            current_epoch = max(int(f[:-3]) for f in pts)
+
+    total_epoch = int(
+        train_status.get(key, {}).get("total_epoch") or
+        get_default_train_options(stage)['n_epochs']
+    )
+
+    return jsonify({
+        "stage": stage,
+        "running": False,
+        "current_epoch": current_epoch,
+        "total_epoch": total_epoch,
+        "current_iter": 0,
+        "total_iter": 0,
+        "last_log": ""
+    }), 200
 
 
 @auth_bp.route('/history-list', methods=['GET'])

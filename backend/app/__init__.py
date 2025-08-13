@@ -1,13 +1,12 @@
-import os
-import certifi
-import shutil            # 新增：后面合并分片可能用到
+# app/__init__.py
+import os, certifi, shutil
 from flask import Flask, send_from_directory, abort
 from flask_pymongo import PyMongo
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from config import config
 
-mongo = PyMongo()
+mongo = PyMongo()        
 jwt   = JWTManager()
 
 def create_app(config_name: str = "development") -> Flask:
@@ -15,45 +14,39 @@ def create_app(config_name: str = "development") -> Flask:
     FRONTEND_DIST = os.path.join(project_root, "Project_v1.0", "dist")
     print(">>> FRONTEND_DIST =", FRONTEND_DIST)
 
-    # ------------------ ① 创建 Flask 实例 ------------------
     app = Flask(__name__, static_folder=None)
     app.config.from_object(config[config_name])
 
-    # ------------------ ② 数据库 & 上传目录 ------------------
+    # Plz use your mongoDB SQL here
     app.config["MONGO_URI"] = (
         "mongodb+srv://Cluster06853:TkJ4Y2V5VnVk"
         "@cluster06853.uyyxvvf.mongodb.net/9900"
         "?retryWrites=true&w=majority&appName=Cluster06853"
     )
 
-    # 上传根目录
     app.config['UPLOAD_ROOT'] = os.path.join(project_root, 'user_data', 'db')
-    os.makedirs(app.config['UPLOAD_ROOT'], exist_ok=True)           # <— 若不存在就创建
+    os.makedirs(app.config['UPLOAD_ROOT'], exist_ok=True)
     print(">>> UPLOAD_ROOT =", app.config['UPLOAD_ROOT'])
 
-    # ③ 分片大小 & 临时目录 -------------（新增）
-    app.config['CHUNK_SIZE']       = 50 * 1024 * 1024              # 50 MB
+    # Change the upload size here
+    app.config['CHUNK_SIZE']       = 50 * 1024 * 1024
     app.config['TEMP_CHUNK_DIR']   = os.path.join(app.config['UPLOAD_ROOT'], '__tmp_chunks')
     os.makedirs(app.config['TEMP_CHUNK_DIR'], exist_ok=True)
-
-    # （可选）一次性限制上传总大小（例如 5 GB）
     app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024 * 1024
 
-    # ------------------ ③ 初始化扩展 ------------------
     CORS(app,
          supports_credentials=True,
          methods=["GET", "POST", "PUT", "DELETE"],
          allow_headers=["Content-Type", "Authorization", "X-Requested-With"])
+
     mongo.init_app(app, tls=True, tlsCAFile=certifi.where())
     jwt.init_app(app)
     print("MongoDB connected:", mongo.db is not None)
 
-    # ------------------ ④ 注册蓝图 ------------------
     from app.routes import register_blueprints, register_admin
     register_blueprints(app)
     register_admin(app)
 
-    # ------------------ ⑤ 其它路由保持不变 ------------------
     @app.route("/health")
     def health_check():
         return {"status": "healthy", "database": "connected"}, 200

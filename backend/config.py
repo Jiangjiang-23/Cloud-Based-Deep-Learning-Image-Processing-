@@ -52,7 +52,8 @@ class Config:
     # Security
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'dev-secret-key'
     JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY') or 'dev-jwt-secret'
-    JWT_ACCESS_TOKEN_EXPIRES = 3600  # 1 hour
+    # JWT_ACCESS_TOKEN_EXPIRES = 30 * 24 * 3600  # 30 days (almost forever for development)
+    JWT_ACCESS_TOKEN_EXPIRES = False  # Never expire (for development only)
     
     # CORS
     CORS_ORIGINS = os.environ.get('CORS_ORIGINS', '').split(',')
@@ -72,4 +73,4 @@ config = {
     'production': ProductionConfig,
     'testing': TestingConfig,
     'default': DevelopmentConfig
-}
+}   

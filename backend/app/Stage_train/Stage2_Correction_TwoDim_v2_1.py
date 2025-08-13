@@ -254,8 +254,9 @@ def prepare_test(netG_xz=None,
         index_xz = torch.randint(0, test_yz.shape[-2], (1,)).item()
         test_yz_slice_xz_single = test_yz[i][:, :, index_xz, :]# [x, y, z]
         gen_yz_slice_xz_single = gen_yz_slice_yz[i][:, :, index_xz, :] # [x, y, z]
-        
-        grid = grid = make_grid([test_yz_slice_xz_single, gen_yz_slice_xz_single, test_yz_slice_xy_single, gen_yz_slice_xy_single], nrow=2, padding=2)
+        # four pages
+        # grid = grid = make_grid([test_yz_slice_xz_single, gen_yz_slice_xz_single, test_yz_slice_xy_single, gen_yz_slice_xy_single], nrow=2, padding=2)
+        grid = make_grid([test_yz_slice_xz_single, gen_yz_slice_xz_single],nrow=2, padding=2)
         filename = f"AF&FAF_{global_index}_item_{i+1}.png" if global_index is not None else f"AF&FAF_item_{i+1}.png"
         
         path = os.path.join(dir_save_output, filename)
@@ -798,80 +799,6 @@ def inference(opt, directories):
     del image_yz_slice_xz
     
     return None
-
-# def inference(opt, directories):
-#     # —— 1. 固定随机种子 ——  
-#     prepare_seed(opt.seed)
-
-#     # —— 2. （可选）限制可见 GPU ——  
-#     os.environ["CUDA_VISIBLE_DEVICES"] = "0,1,2"
-
-#     # —— 3. 主设备 ——  
-#     device = torch.device(
-#         f"cuda:{opt.gpu_index}" if opt.use_cuda and torch.cuda.is_available() else "cpu"
-#     )
-
-#     # —— 4. 实例化网络并 DataParallel ——  
-#     netG_xz, netG_xy = prepare_nets(mode="inference", 
-#                                      crop_size=opt.crop_size,
-#                                      gen_in_channels=opt.gen_in_channels,
-#                                      gen_base_filters=opt.gen_baseFilters,
-#                                      gen_num_res_blocks=opt.gen_numResBlocks,
-#                                      disc_base_filters=opt.disc_baseFilters,
-#                                      disc_num_inter_blocks=opt.disc_numInterBlocks)
-#     if opt.use_cuda and torch.cuda.device_count() > 1:
-#         netG_xz = nn.DataParallel(netG_xz)
-#         netG_xy = nn.DataParallel(netG_xy)
-
-#     # —— 5. 加载权重并搬到 GPU eval ——  
-#     ckpt = torch.load(opt.inference_checkpoint_path, map_location="cpu")
-#     netG_xz.load_state_dict(ckpt['netG_xz_state_dict'], strict=False)
-#     netG_xy.load_state_dict(ckpt['netG_xy_state_dict'], strict=False)
-#     netG_xz = netG_xz.to(device).eval()
-#     netG_xy = netG_xy.to(device).eval()
-
-#     # —— 6. 读取 3D 并转 Tensor ——  
-#     image_yz = read_image(opt.path_image_yz)        # numpy (X,Y,Z)
-#     tensor = torch.from_numpy(image_yz).unsqueeze(0) # shape (1,X,Y,Z)
-
-#     # —— 7. 切成 XZ 平面 (Y,1,X,Z) 并归一化 ——  
-#     slices_xz = tensor.permute(2,0,1,3).to(torch.float32) / 255.0  # 仍在 CPU
-#     output_xz = torch.zeros_like(slices_xz)                       # 在 CPU
-
-#     # —— 8. 分批推理 ——  
-#     batch_size = 16  # 根据显存调
-#     total = slices_xz.size(0)
-#     for start in range(0, total, batch_size):
-#         end = min(start + batch_size, total)
-#         batch = slices_xz[start:end]       # (B,1,X,Z) 在 CPU
-#         batch = batch.to(device)           # 搬到 GPU0，DataParallel 再分发
-#         pred = netG_xz(batch)              # 在多卡上并行
-#         pred = torch.clamp(pred, 0, 1)     # 保证 [0,1]
-#         output_xz[start:end] = pred.cpu()  # 结果搬回 CPU
-
-#     # —— 9. 转 uint8 并准备 XY 平面 ——  
-#     output_xz = (output_xz * 255).to(torch.uint8)
-#     slices_xy = output_xz.permute(3,1,2,0)         # (Z,1,X,Y)
-#     output_xy = torch.zeros_like(slices_xy)
-
-#     # —— 10. XY 平面分批推理 ——  
-#     total = slices_xy.size(0)
-#     for start in range(0, total, batch_size):
-#         end = min(start + batch_size, total)
-#         batch = slices_xy[start:end].to(device)
-#         pred = netG_xy(batch)
-#         pred = torch.clamp(pred, 0, 1)
-#         output_xy[start:end] = pred.cpu()
-
-#     # —— 11. 重组成 (X,Y,Z) 并保存 ——  
-#     final = output_xy.permute(2,3,1,0).squeeze(2)  # (X,Y,Z)
-#     h5_path = os.path.join(directories["inference_out_dir"], f"{opt.inference_out_name}.h5")
-#     with h5py.File(h5_path, "w") as f:
-#         f.create_dataset("data", data=final.numpy(), compression="gzip")
-#     tif_path = os.path.join(directories["inference_out_dir"], f"{opt.inference_out_name}.tif")
-#     io.imsave(tif_path, final.numpy(), imagej=True, check_contrast=False)
-
-#     print("✅ Inference finished using multi-GPU.")
 
 
 #%%
