@@ -261,9 +261,22 @@ def update_profile():
 
     data = request.json
     update_fields = {}
+    # /****** debug *** Aug 13 **/ if user changed user
+    old_username = user['username']
+    new_username = None
 
     if 'username' in data and data['username'].strip():
-        update_fields['username'] = data['username'].strip()
+        new_username = data['username'].strip()
+        # check if new username already exist
+        existing = mongo.db.users.find_one({'username': new_username, '_id': {'$ne': ObjectId(user_id)}})
+        if existing:
+            return jsonify({'error': 'Username already in use'}), 409
+        update_fields['username'] = new_username
+
+    # if 'username' in data and data['username'].strip():
+    #     update_fields['username'] = data['username'].strip()
+
+    # /****** debug *** Aug 13 ***/
 
     if 'email' in data and data['email'].strip():
         new_email = data['email'].strip()
@@ -287,6 +300,40 @@ def update_profile():
             if len(new_password) < 6:
                 return jsonify({'error': 'Password must be at least 6 characters'}), 400
             update_fields['password'] = hash_password(new_password)
+
+    # /****** debug *** Aug 13 ***/
+    # Handle folder renaming if username is changing
+    """
+    shutil.move() behavior:
+    - Same filesystem: Atomic rename (original folder is renamed)
+    - Cross-filesystem: Copy-then-delete operation
+    """
+    if new_username and new_username != old_username:
+        try:
+            import shutil
+            UPLOAD_ROOT = current_app.config['UPLOAD_ROOT']
+            old_user_dir = os.path.join(UPLOAD_ROOT, old_username)
+            new_user_dir = os.path.join(UPLOAD_ROOT, new_username)
+            
+            # Check if old directory exists
+            if os.path.exists(old_user_dir):
+                # Check if new directory already exists (shouldn't happen due to username uniqueness check)
+                if os.path.exists(new_user_dir):
+                    return jsonify({'error': 'Username directory already exists'}), 409
+                
+                # Rename the directory
+                shutil.move(old_user_dir, new_user_dir)
+                print(f"Renamed user directory from {old_user_dir} to {new_user_dir}")
+            else:
+                # Create new directory if old one doesn't exist
+                os.makedirs(new_user_dir, exist_ok=True)
+                print(f"Created new user directory: {new_user_dir}")
+                
+        except Exception as e:
+            print(f"Error renaming user directory: {str(e)}")
+            return jsonify({'error': 'Failed to update user directory'}), 500
+
+    # /****** debug *** Aug 13 ***/
             
     if update_fields:
         mongo.db.users.update_one({'_id': ObjectId(user_id)}, {'$set': update_fields})
@@ -806,17 +853,123 @@ def preprocess_preview():
 
 
 
+# @auth_bp.route('/h5-slice', methods=['GET'])
+# @jwt_required()
+# def h5_slice():
+#     axis = request.args.get('axis', 'z').lower()
+#     try:
+#         index = int(request.args.get('index', '0'))
+#     except ValueError:
+#         return jsonify({'error': 'Invalid index'}), 400
+
+#     h5_path = request.args.get('h5_path', '').strip()
+#     history_id = request.args.get('history_id', '').strip()
+#     user_id = get_jwt_identity()
+
+#     if not h5_path or not history_id:
+#         return jsonify({'error': 'Missing h5_path or history_id'}), 400
+#     if axis not in ('x', 'y', 'z'):
+#         return jsonify({'error': 'Invalid axis'}), 400
+#     if not re.match(r'^history_\d+$', history_id):
+#         return jsonify({'error': 'Invalid history_id'}), 400
+
+#     user = mongo.db.users.find_one({'_id': ObjectId(user_id)})
+#     if not user:
+#         return jsonify({'error': 'User not found'}), 404
+#     username = user['username']
+
+#     h5_path = unquote(h5_path)
+
+#     if os.path.isabs(h5_path):
+#         h5_abs_path = h5_path
+#     elif h5_path.startswith('/static/'):
+#         rel_path = h5_path.replace('/static/', '/user-data/db', 1)
+#         h5_abs_path = os.path.join(current_app.static_folder, rel_path)
+#     else:
+#         h5_abs_path = os.path.join(os.getcwd(), h5_path.lstrip('/'))
+
+#     if not os.path.exists(h5_abs_path):
+#         return jsonify({'error': f'H5 file not found: {h5_abs_path}'}), 404
+
+
+
+#     if not os.path.exists(h5_abs_path):
+#         return jsonify({'error': f'H5 file not found: {h5_abs_path}'}), 404
+
+#     try:
+#         with h5py.File(h5_abs_path, 'r') as f:
+#             vol = f['data'][:]
+#             if axis == 'x':
+#                 if index >= vol.shape[0]:
+#                     return jsonify({'error': 'Index out of range'}), 400
+#                 slice_data = vol[index, :, :]
+#             elif axis == 'y':
+#                 if index >= vol.shape[1]:
+#                     return jsonify({'error': 'Index out of range'}), 400
+#                 slice_data = vol[:, index, :]
+#             else:  # 'z'
+#                 if index >= vol.shape[2]:
+#                     return jsonify({'error': 'Index out of range'}), 400
+#                 slice_data = vol[:, :, index]
+
+#             norm = (slice_data - np.min(slice_data)) / (np.ptp(slice_data) + 1e-8)
+#             image_uint8 = (norm * 255).astype(np.uint8)
+#             img = Image.fromarray(image_uint8)
+
+#             buffer = io.BytesIO()
+#             img.save(buffer, format='PNG')
+#             buffer.seek(0)
+#             return send_file(buffer, mimetype='image/png')
+
+#     except Exception as e:
+#         return jsonify({'error': f'Failed to load H5 file: {str(e)}'}), 500
+
+
+# @auth_bp.route('/h5-meta', methods=['GET'])
+# @jwt_required()
+# def h5_meta():
+    
+#     h5_path = request.args.get('h5_path', '').strip()
+#     print("h5_path =", h5_path) # how could it be? bug of h5_path unfound solved?
+#     history_id = request.args.get('history_id', '').strip()
+
+#     if not h5_path or not history_id:
+#         return jsonify({'error': 'Missing h5_path or history_id'}), 400
+
+#     if not os.path.exists(h5_path):
+#         return jsonify({'error': f'File not found: {h5_path}'}), 404
+
+#     try:
+#         with h5py.File(h5_path, 'r') as f:
+#             shape = list(f['data'].shape)
+#         return jsonify({'shape': shape}), 200
+#     except Exception as e:
+#         return jsonify({'error': f'Failed to read h5: {str(e)}'}), 500
+    
+# --- imports you may already have above ---
+import os, re, io
+import h5py
+import numpy as np
+from urllib.parse import unquote
+from flask import jsonify, request, send_file, current_app
+from bson.objectid import ObjectId
+from PIL import Image
+from flask_jwt_extended import jwt_required, get_jwt_identity
+
+# -------------------------------------------------
+# /h5-slice  — slice a single plane from H5 safely
+# -------------------------------------------------
 @auth_bp.route('/h5-slice', methods=['GET'])
 @jwt_required()
 def h5_slice():
-    axis = request.args.get('axis', 'z').lower()
+    axis = (request.args.get('axis') or 'z').lower()
     try:
         index = int(request.args.get('index', '0'))
     except ValueError:
         return jsonify({'error': 'Invalid index'}), 400
 
-    h5_path = request.args.get('h5_path', '').strip()
-    history_id = request.args.get('history_id', '').strip()
+    h5_path = (request.args.get('h5_path') or '').strip()
+    history_id = (request.args.get('history_id') or '').strip()
     user_id = get_jwt_identity()
 
     if not h5_path or not history_id:
@@ -829,9 +982,91 @@ def h5_slice():
     user = mongo.db.users.find_one({'_id': ObjectId(user_id)})
     if not user:
         return jsonify({'error': 'User not found'}), 404
-    username = user['username']
 
+    # decode once or twice to handle %252F cases
     h5_path = unquote(h5_path)
+    if '%' in h5_path:
+        h5_path = unquote(h5_path)
+
+    # resolve to absolute path
+    if os.path.isabs(h5_path):
+        h5_abs_path = h5_path
+    elif h5_path.startswith('/static/'):
+        rel_path = h5_path.replace('/static/', '/user-data/db', 1)
+        h5_abs_path = os.path.join(current_app.static_folder, rel_path)
+    else:
+        h5_abs_path = os.path.join(os.getcwd(), h5_path.lstrip('/'))
+
+    if not os.path.exists(h5_abs_path):
+        return jsonify({'error': 'H5 file not found', 'path': h5_abs_path}), 404
+
+    # axis mapping must match frontend (D, H, W) -> x:2, y:1, z:0
+    axis_to_dim = {'x': 2, 'y': 1, 'z': 0}
+    dim = axis_to_dim[axis]
+
+    try:
+        with h5py.File(h5_abs_path, 'r') as f:
+            if 'data' not in f:
+                return jsonify({'error': 'Dataset "data" missing in H5'}), 500
+            dset = f['data']  # do not read entirely; slice on demand
+
+            # shape is (D, H, W)
+            shape = dset.shape
+            max_index = shape[dim] - 1
+            if index < 0 or index > max_index:
+                return jsonify({
+                    'error': 'Index out of range',
+                    'axis': axis,
+                    'index': int(index),
+                    'max': int(max_index)
+                }), 400
+
+            # slice per axis
+            if axis == 'x':      # dim2: W
+                # [:, :, index]
+                slice_data = dset[:, :, index]
+            elif axis == 'y':    # dim1: H
+                # [:, index, :]
+                slice_data = dset[:, index, :]
+            else:                # 'z' dim0: D
+                # [index, :, :]
+                slice_data = dset[index, :, :]
+
+            # normalize to uint8
+            arr = np.asarray(slice_data)
+            rng = np.ptp(arr)
+            if rng == 0:
+                image_uint8 = np.zeros_like(arr, dtype=np.uint8)
+            else:
+                norm = (arr - np.min(arr)) / (rng + 1e-8)
+                image_uint8 = (norm * 255).astype(np.uint8)
+
+            img = Image.fromarray(image_uint8)
+            buf = io.BytesIO()
+            img.save(buf, format='PNG')
+            buf.seek(0)
+            return send_file(buf, mimetype='image/png')
+
+    except Exception as e:
+        return jsonify({'error': 'Failed to load H5 file', 'detail': str(e)}), 500
+
+
+# -----------------------------------------
+# /h5-meta  — return H5 dataset shape safely
+# -----------------------------------------
+@auth_bp.route('/h5-meta', methods=['GET'])
+@jwt_required()
+def h5_meta():
+    h5_path = (request.args.get('h5_path') or '').strip()
+    history_id = (request.args.get('history_id') or '').strip()
+
+    if not h5_path or not history_id:
+        return jsonify({'error': 'Missing h5_path or history_id'}), 400
+
+    # unify with /h5-slice: decode and resolve the path
+    h5_path = unquote(h5_path)
+    if '%' in h5_path:
+        h5_path = unquote(h5_path)
 
     if os.path.isabs(h5_path):
         h5_abs_path = h5_path
@@ -842,63 +1077,18 @@ def h5_slice():
         h5_abs_path = os.path.join(os.getcwd(), h5_path.lstrip('/'))
 
     if not os.path.exists(h5_abs_path):
-        return jsonify({'error': f'H5 file not found: {h5_abs_path}'}), 404
-
-
-
-    if not os.path.exists(h5_abs_path):
-        return jsonify({'error': f'H5 file not found: {h5_abs_path}'}), 404
+        return jsonify({'error': 'File not found', 'path': h5_abs_path}), 404
 
     try:
         with h5py.File(h5_abs_path, 'r') as f:
-            vol = f['data'][:]
-            if axis == 'x':
-                if index >= vol.shape[0]:
-                    return jsonify({'error': 'Index out of range'}), 400
-                slice_data = vol[index, :, :]
-            elif axis == 'y':
-                if index >= vol.shape[1]:
-                    return jsonify({'error': 'Index out of range'}), 400
-                slice_data = vol[:, index, :]
-            else:  # 'z'
-                if index >= vol.shape[2]:
-                    return jsonify({'error': 'Index out of range'}), 400
-                slice_data = vol[:, :, index]
-
-            norm = (slice_data - np.min(slice_data)) / (np.ptp(slice_data) + 1e-8)
-            image_uint8 = (norm * 255).astype(np.uint8)
-            img = Image.fromarray(image_uint8)
-
-            buffer = io.BytesIO()
-            img.save(buffer, format='PNG')
-            buffer.seek(0)
-            return send_file(buffer, mimetype='image/png')
-
-    except Exception as e:
-        return jsonify({'error': f'Failed to load H5 file: {str(e)}'}), 500
-
-
-@auth_bp.route('/h5-meta', methods=['GET'])
-@jwt_required()
-def h5_meta():
-    
-    h5_path = request.args.get('h5_path', '').strip()
-    print("h5_path =", h5_path) # how could it be? bug of h5_path unfound solved?
-    history_id = request.args.get('history_id', '').strip()
-
-    if not h5_path or not history_id:
-        return jsonify({'error': 'Missing h5_path or history_id'}), 400
-
-    if not os.path.exists(h5_path):
-        return jsonify({'error': f'File not found: {h5_path}'}), 404
-
-    try:
-        with h5py.File(h5_path, 'r') as f:
-            shape = list(f['data'].shape)
+            if 'data' not in f:
+                return jsonify({'error': 'Dataset "data" missing in H5'}), 500
+            shape = list(f['data'].shape)  # (D, H, W)
         return jsonify({'shape': shape}), 200
     except Exception as e:
-        return jsonify({'error': f'Failed to read h5: {str(e)}'}), 500
-    
+        return jsonify({'error': 'Failed to read h5', 'detail': str(e)}), 500
+
+
 #train-option
 def get_default_train_options(stage: str):
     stage = stage.lower()
@@ -1784,7 +1974,7 @@ def get_latest_test_image():
         return jsonify({'error': 'Invalid history_id'}), 400
 
     test_dir = os.path.join(current_app.config['UPLOAD_ROOT'], username, history_id, 'Test', stage.capitalize())
-    print(f"test path ------ {test_dir}") # more visible
+    # print(f"test path ------ {test_dir}") # more visible
     if not os.path.exists(test_dir):
         return jsonify({'error': 'Test directory not found'}), 404
     
