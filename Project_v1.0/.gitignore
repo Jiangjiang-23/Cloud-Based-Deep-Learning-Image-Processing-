@@ -22,3 +22,14 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# ensure .gitignore content is as follows (in project root)
+cat <<EOF > ../.gitignore
+.DS_Store
+*.pyc
+__pycache__/
+user_data/
+EOF
+
+# apply to all subdirectories (including backend)
+cp ../.gitignore ../backend/.gitignore
