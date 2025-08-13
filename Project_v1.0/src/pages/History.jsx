@@ -4,7 +4,7 @@ import {
   ListItemText, Divider, CircularProgress,
   AppBar, Toolbar, Avatar
 } from '@mui/material';
-import Logout from '../pages/Logout.jsx';
+import Logout from './Logout.jsx';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 

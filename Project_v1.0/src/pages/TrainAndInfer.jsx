@@ -100,7 +100,7 @@ function TrainAndInfer({ token: propToken, setToken }) {
             size="large"
             sx={{ minWidth: 120 }}
             // onClick={() => jumpWithHistory('/TrainPreview')}
-            onClick={() => jumpWithHistory('/TrainingOptions')}
+            onClick={() => jumpWithHistory('/AdvancedTrainingOptions')}
           >
             TRAIN
           </Button>

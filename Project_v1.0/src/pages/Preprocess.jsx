@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+// src/pages/Preprocess.jsx
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Box, Button, Typography, Container, Grid,
-  AppBar, Toolbar, Avatar, Paper, Slider, ToggleButton, ToggleButtonGroup, CircularProgress
+  AppBar, Toolbar, Avatar, Paper, Slider, ToggleButton, ToggleButtonGroup, CircularProgress, LinearProgress
 } from '@mui/material';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Logout from '../pages/Logout.jsx';
@@ -14,6 +15,9 @@ const axisOptions = [
   { label: 'Y', value: 'y' },
   { label: 'Z', value: 'z' }
 ];
+
+// axis -> dimension mapping for (D, H, W)
+const axisToDim = { x: 2, y: 1, z: 0 };
 
 export default function Preprocess({ token: propToken, setToken }) {
   const navigate = useNavigate();
@@ -40,6 +44,11 @@ export default function Preprocess({ token: propToken, setToken }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  // progress state
+  const [pp, setPp] = useState({ status: 'idle', percent: 0, message: '' });
+  const [showProgress, setShowProgress] = useState(false);
+  const pollRef = useRef(null);
+
   useEffect(() => {
     if (!token) return;
     axios.get('/api/profile', {
@@ -48,9 +57,10 @@ export default function Preprocess({ token: propToken, setToken }) {
       const url = res.data.avatarUrl || '';
       setAvatar(url);
       localStorage.setItem('avatar', url);
-    }).catch(console.error);
+    }).catch(() => {});
   }, [token]);
 
+  // initial preview paths (do not auto-start progress)
   useEffect(() => {
     if (!token || !historyId) return;
     (async () => {
@@ -60,12 +70,14 @@ export default function Preprocess({ token: propToken, setToken }) {
         });
         setLrH5Path(res.data.lr_h5);
         setHrH5Path(res.data.hr_h5);
-      } catch (err) {
-        setError('Failed to fetch preprocessed data.');
+      } catch (_) {
+        // ignore; may not be available yet
       }
     })();
+    // eslint-disable-next-line
   }, [token, historyId]);
 
+  // fetch meta only when h5 path changes (axis change does not affect shape)
   useEffect(() => {
     if (!lrH5Path) return;
     axios.get('/api/h5-meta', {
@@ -75,7 +87,7 @@ export default function Preprocess({ token: propToken, setToken }) {
       setLrShape(res.data.shape || [1, 1, 1]);
       setLrSlice(0);
     }).catch(() => setLrShape([1, 1, 1]));
-  }, [lrH5Path, lrAxis, token, historyId]);
+  }, [lrH5Path, token, historyId]);
 
   useEffect(() => {
     if (!hrH5Path) return;
@@ -86,8 +98,22 @@ export default function Preprocess({ token: propToken, setToken }) {
       setHrShape(res.data.shape || [1, 1, 1]);
       setHrSlice(0);
     }).catch(() => setHrShape([1, 1, 1]));
-  }, [hrH5Path, hrAxis, token, historyId]);
+  }, [hrH5Path, token, historyId]);
 
+  // keep slice index valid when axis or shape changes
+  useEffect(() => {
+    const dim = axisToDim[lrAxis] ?? 0;
+    const max = Math.max(0, (lrShape?.[dim] ?? 1) - 1);
+    if (lrSlice > max) setLrSlice(0);
+  }, [lrAxis, lrShape, lrSlice]);
+
+  useEffect(() => {
+    const dim = axisToDim[hrAxis] ?? 0;
+    const max = Math.max(0, (hrShape?.[dim] ?? 1) - 1);
+    if (hrSlice > max) setHrSlice(0);
+  }, [hrAxis, hrShape, hrSlice]);
+
+  // fetch slice images
   useEffect(() => {
     if (!lrH5Path) return setLrImg('');
     fetchSliceImage(lrH5Path, lrAxis, lrSlice, setLrImg);
@@ -108,7 +134,8 @@ export default function Preprocess({ token: propToken, setToken }) {
         params: {
           axis,
           index: sliceIdx,
-          h5_path: encodeURIComponent(h5Path),
+          // DO NOT double-encode; axios will encode params
+          h5_path: h5Path,
           history_id: historyId
         }
       });
@@ -118,6 +145,44 @@ export default function Preprocess({ token: propToken, setToken }) {
     }
   }
 
+  const fetchProgress = async () => {
+    try {
+      const res = await axios.get('/api/preprocess-progress', {
+        headers: { Authorization: `Bearer ${token}` },
+        params: { history_id: historyId }
+      });
+      const data = res.data || {};
+      setPp(data);
+
+      if (data.status === 'done' || data.status === 'error') {
+        if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+        if (data.status === 'done') {
+          try {
+            const r = await axios.get(`/api/preprocess-preview?history_id=${historyId}`, {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            setLrH5Path(r.data.lr_h5);
+            setHrH5Path(r.data.hr_h5);
+            setLrAxis('z'); setHrAxis('z');
+            setLrSlice(0); setHrSlice(0);
+          } catch (_) {}
+        }
+      }
+    } catch (_) {
+      // ignore polling errors
+    }
+  };
+
+  const startPolling = () => {
+    if (pollRef.current) return;
+    pollRef.current = setInterval(fetchProgress, 800);
+    fetchProgress();
+  };
+
+  useEffect(() => {
+    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+  }, []);
+
   const runPreprocess = async () => {
     setError('');
     setLoading(true);
@@ -125,14 +190,11 @@ export default function Preprocess({ token: propToken, setToken }) {
       await axios.post('/api/run_preprocess', { history_id: historyId }, {
         headers: { Authorization: `Bearer ${token}` }
       });
-
-      const res = await axios.get(`/api/preprocess-preview?history_id=${historyId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setLrH5Path(res.data.lr_h5);
-      setHrH5Path(res.data.hr_h5);
-      setLrAxis('z'); setHrAxis('z');
-      setLrSlice(0); setHrSlice(0);
+      // show progress only after user action
+      setShowProgress(true);
+      // reset progress baseline
+      setPp({ status: 'running', percent: 0, message: 'Queued' });
+      startPolling();
     } catch (err) {
       setError(err.response?.data?.error || 'Preprocess failed');
     }
@@ -165,15 +227,16 @@ export default function Preprocess({ token: propToken, setToken }) {
           </Box>
         </Toolbar>
       </AppBar>
+
       <Container maxWidth="lg" sx={{ mt: 6, mb: 6 }}>
         <Typography variant="h4" align="center" fontWeight={700} gutterBottom>
           Preprocessing Result
         </Typography>
         <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
-          {/* Statement for registration function, help user get it clear *** 28 JUL 6:05am */}
           This step performs image registration preprocessing, aligning high-resolution and low-resolution scan volumes for further training and inference.
           (Includes normalization, center slice extraction, threshold-based ROI detection, circle fitting, voxel-space alignment, and 3D cube cropping.)
         </Typography>
+
         <Grid container spacing={6} justifyContent="center">
           <SliceBox
             title="Low Resolution"
@@ -194,14 +257,49 @@ export default function Preprocess({ token: propToken, setToken }) {
             imgSrc={hrImg}
           />
         </Grid>
+
         <Box sx={{ mt: 4, display: 'flex', justifyContent: 'center', gap: 3 }}>
-          <Button variant="contained" onClick={runPreprocess} disabled={loading}>
-            {loading ? <CircularProgress size={24} /> : 'Run Preprocessing Again'}
+          <Button
+            variant="contained"
+            onClick={runPreprocess}
+            disabled={loading}
+          >
+            {loading ? <CircularProgress size={24} /> : 'Run Preprocessing'}
           </Button>
           <Button variant="outlined" onClick={handleGoToTrain}>
             Go to Train & Infer
           </Button>
         </Box>
+
+        {/* progress area at the bottom; only visible after clicking the button */}
+        {showProgress && (
+          <Box sx={{ mt: 4 }}>
+            <Typography variant="subtitle1" align="center" sx={{ mb: 1 }}>
+              {pp.status === 'running' && `Preprocessing...`}
+              {pp.status === 'done' && 'Preprocessing completed'}
+              {pp.status === 'error' && `Error: ${pp.message || ''}`}
+              {pp.status === 'idle' && 'Preprocessing not started'}
+            </Typography>
+
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <LinearProgress
+                variant="determinate"
+                value={pp.status === 'done' ? 100 : (pp.percent || 0)}
+                sx={{ height: 10, borderRadius: 2, flex: 1 }}
+              />
+              <Typography variant="body2" sx={{ minWidth: 48, textAlign: 'right' }}>
+                {(pp.status === 'done' ? 100 : (pp.percent || 0))}%
+              </Typography>
+            </Box>
+
+            {pp.message && pp.status !== 'error' && (
+              <Typography variant="caption" align="center" display="block" sx={{ mt: 0.5, color: 'text.secondary' }}>
+                {pp.message}
+              </Typography>
+            )}
+          </Box>
+        )}
+
         {error && (
           <Typography color="error" align="center" sx={{ mt: 2 }}>
             {error}
@@ -213,8 +311,9 @@ export default function Preprocess({ token: propToken, setToken }) {
 }
 
 function SliceBox({ title, axis, setAxis, shape, slice, setSlice, imgSrc }) {
-  const axisIdx = { x: 0, y: 1, z: 2 }[axis] || 2;
-  const numSlices = (shape && shape[axisIdx]) ? shape[axisIdx] : 1;
+  const dim = axisToDim[axis] ?? 0;
+  const numSlices = (shape && shape[dim]) ? shape[dim] : 1;
+
   return (
     <Grid item xs={12} md={6} lg={5}>
       <Paper sx={paperStyle}>
@@ -244,9 +343,7 @@ function SliceBox({ title, axis, setAxis, shape, slice, setSlice, imgSrc }) {
               ))}
             </ToggleButtonGroup>
           </Box>
-          <Box sx={{
-            display: 'flex', alignItems: 'center', width: '94%', mt: 1
-          }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', width: '94%', mt: 1 }}>
             <Typography sx={{ fontWeight: 500, mr: 2, minWidth: 44 }}>Slice</Typography>
             <Slider
               value={slice}
@@ -254,11 +351,12 @@ function SliceBox({ title, axis, setAxis, shape, slice, setSlice, imgSrc }) {
               max={Math.max(0, numSlices - 1)}
               step={1}
               valueLabelDisplay="auto"
-              onChange={(_, v) => setSlice(v)}
+              // only request image when user releases the slider
+              onChangeCommitted={(_, v) => setSlice(v)}
               sx={{ flex: 1 }}
             />
             <Typography sx={{ ml: 2, minWidth: 54 }}>
-              {numSlices === 0 ? '0/0' : `${slice + 1} / ${numSlices}`}
+              {numSlices === 0 ? '0/0' : `${(slice ?? 0) + 1} / ${numSlices}`}
             </Typography>
           </Box>
         </Box>
