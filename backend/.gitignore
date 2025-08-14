@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+.venv/
+venv/
+backend/.venv/
+
+Project_v1.0/node_modules/
+Project_v1.0/dist/
