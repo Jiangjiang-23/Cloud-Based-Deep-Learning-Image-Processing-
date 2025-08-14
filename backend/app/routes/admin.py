@@ -6,12 +6,9 @@ from app import mongo
 import bcrypt
 
 
-# app = create_app()
-# mongo.db = mongo.mongo.db
 
 admin_bp = Blueprint('admin_api', __name__)
 
-# 转换 ObjectId
 def serialize_user(user):
     user["_id"] = str(user["_id"])
     return user
@@ -28,22 +25,11 @@ def get_user(user_id):
         return jsonify(serialize_user(user))
     return jsonify({"error": "User not found"}), 404
 
-# @admin_bp.route("/users", methods=["POST"])
-# def create_user():
-#     data = request.json
-#     mongo.db.users.insert_one(data)
-#     return jsonify({"message": "User created"}), 201
-
-#@admin_bp.route("/users/<user_id>", methods=["PUT"])
-#def update_user(user_id):
-#    data = request.json
-#    mongo.db.users.update_one({"_id": ObjectId(user_id)}, {"$set": data})
-#    return jsonify({"message": "User updated"})
 
 @admin_bp.route("/users/<user_id>", methods=["PUT"])
 def update_user(user_id):
     data = request.json
-    allowed_fields = {"banned", "username", "email", "organization"}  # 可加入更多字段，只是为了更安全，防止前端误传
+    allowed_fields = {"banned", "username", "email", "organization"}  
     update_fields = {k: v for k, v in data.items() if k in allowed_fields}
 
     if not update_fields:
@@ -61,9 +47,6 @@ def delete_user(user_id):
     return jsonify({"message": "User deleted"})
 
 
-# ------------------------------
-# 历史记录相关API
-# user_name联查
 def serialize_history(history):
     history["_id"] = str(history["_id"])
     history["user_id"] = str(history["user_id"])
