@@ -77,7 +77,7 @@ const History = ({ token: propToken, setToken }) => {
           
           {/* Progress bar in the center */}
           <Box sx={{ flexGrow: 1, display: 'flex', justifyContent: 'center' }}>
-            <ProgressBar currentStage="upload" />
+            <ProgressBar currentStage="history" hideUpload />
           </Box>
           
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>

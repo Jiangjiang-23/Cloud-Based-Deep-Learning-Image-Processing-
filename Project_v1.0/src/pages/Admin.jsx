@@ -15,8 +15,6 @@ import { DataGrid } from "@mui/x-data-grid";
 // import { BalanceOutlined, BalconyOutlined } from "@mui/icons-material";
 
 const API_BASE = "/admin_api";
-// const API_BASE = "http://127.0.0.1:5005/admin_api";
-// const API_BASE = "https://ec373ec8e594.ngrok-free.app/admin_api";
 
 const AdminPanel = () => {
   // Admin panel state / State variables
@@ -247,38 +245,6 @@ const AdminPanel = () => {
           // rowSelectionModel={selected || []}
           pageSize={5}
           />
-
-        {/* <DataGrid
-          rows={users}
-          columns={userColumns}
-          getRowId={(row) => row._id}
-          checkboxSelection
-          rowSelectionModel={selectedUsers || []}
-          onRowSelectionModelChange={(newSelection) => {
-            const safeSelection = Array.isArray(newSelection) ? newSelection : [];
-            setSelectedUsers(safeSelection);
-            console.log("selectedUsers:", safeSelection);
-          }}
-          pageSize={5}
-        /> */}
-
-
-        {/* <DataGrid
-          rows={users}
-          columns={userColumns}
-          getRowId={(row) => row._id}
-          checkboxSelection
-          // rowSelectionModel={selectedUsers || []} //cannot use this; otherwise page is blank
-          onRowSelectionModelChange={(selectionModel) => {
-            const safeSelection = Array.isArray(selectionModel) 
-              ? selectionModel 
-              : Array.from(selectionModel?.ids ?? []);
-              setSelectedUsers(safeSelection);
-              // setSelectedUsers(selected);
-            console.log("selectedUsers:", safeSelection);
-          }}
-          pageSize={5}
-        /> */}
 
         
       </Box>

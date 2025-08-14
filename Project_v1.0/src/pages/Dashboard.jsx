@@ -1,20 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Box, 
-  Button, 
-  Typography, 
-  Container,
-  Avatar,
-  Card,
-  CardContent,
-  Grid,
-  Paper,
-  Divider,
-  TextField,
-  Stack,
-  IconButton,
-  Alert
-} from '@mui/material';
+   Box, Button, Typography, Container, Avatar, Card, CardContent,
+   Grid, Paper, Divider, TextField, Stack, IconButton, Alert,
+   CardActionArea                       
+ } from '@mui/material';
 import { 
   Home as HomeIcon,
   Person as PersonIcon,
@@ -282,7 +271,7 @@ const Dashboard = ({ token: propToken, setToken }) => {
             </Typography>
 
             {/* Start New Task Button */}
-            <Box sx={{ display: 'flex', justifyContent: 'center', mb: 3 }}>
+            {/* <Box sx={{ display: 'flex', justifyContent: 'center', mb: 3 }}>
               <Paper 
                 elevation={3} 
                 sx={{ 
@@ -315,7 +304,6 @@ const Dashboard = ({ token: propToken, setToken }) => {
                   position: 'relative',
                   overflow: 'hidden'
                 }}>
-                  {/* Flash effect overlay */}
                   <Box 
                     className="flash-effect"
                     sx={{
@@ -346,12 +334,160 @@ const Dashboard = ({ token: propToken, setToken }) => {
                   >
                     Start a new SR task
                   </Typography>
+                  <button 
+                    variant="h6"
+                    onClick={() => navigate('/history')} 
+                    sx={{ 
+                      fontWeight: 600,
+                      textShadow: '0 2px 4px rgba(0,0,0,0.2)',
+                      letterSpacing: '0.5px'
+                    }}
+                  >
+                    View History
+                  </button>
                 </Box>
               </Paper>
+            </Box> */}
+            {/* Action Cards (centered) */}
+            {/* <Box sx={{ display: 'flex', justifyContent: 'center', mb: 3,alignItems: 'center',minHeight: '100vh' }}>
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={2.5}
+                alignItems="center"
+                justifyContent="center"
+                sx={{ width: '100%' }}
+              >
+                <Card
+                  elevation={3}
+                  sx={{
+                    borderRadius: 3,
+                    maxWidth: 420,
+                    width: '100%',
+                    background: 'linear-gradient(135deg, #667eea 0%, rgb(170, 204, 241) 100%)',
+                    color: 'white',
+                  }}
+                >
+                  <CardActionArea
+                    onClick={() => navigate('/start')}
+                    sx={{
+                      p: 2.5,
+                      px: 4,
+                      transition: 'all 0.3s ease',
+                      position: 'relative',
+                      overflow: 'hidden',
+                      '&:hover': {
+                        transform: 'translateY(-2px)',
+                        boxShadow: '0 8px 25px rgba(102,126,234,0.4)',
+                        background: 'linear-gradient(135deg, #5a6fd8 0%, rgb(141, 182, 229) 100%)'
+                      }
+                    }}
+                  >
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                      <AddIcon sx={{ fontSize: 32, filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.2))' }} />
+                      <Typography
+                        variant="h6"
+                        sx={{ fontWeight: 600, textShadow: '0 2px 4px rgba(0,0,0,0.2)', letterSpacing: '0.5px' }}
+                      >
+                        Start a new SR task
+                      </Typography>
+                    </Box>
+                  </CardActionArea>
+                </Card>
+
+                <Card
+                  elevation={3}
+                  sx={{
+                    borderRadius: 3,
+                    maxWidth: 420,
+                    width: '100%',
+                    background: 'linear-gradient(135deg, #667eea 0%, rgb(170, 204, 241) 100%)',
+                    color: 'white',
+                  }}
+                >
+                  <CardActionArea
+                    onClick={() => navigate('/history')}
+                    sx={{
+                      p: 2.5,
+                      px: 4,
+                      transition: 'all 0.3s ease',
+                      position: 'relative',
+                      overflow: 'hidden',
+                      '&:hover': {
+                        transform: 'translateY(-2px)',
+                        boxShadow: '0 8px 25px rgba(102,126,234,0.4)',
+                        background: 'linear-gradient(135deg, #5a6fd8 0%, rgb(141, 182, 229) 100%)'
+                      }
+                    }}
+                  >
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                      <HistoryIcon sx={{ fontSize: 32, filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.2))' }} />
+                      <Typography
+                        variant="h6"
+                        sx={{ fontWeight: 600, textShadow: '0 2px 4px rgba(0,0,0,0.2)', letterSpacing: '0.5px' }}
+                      >
+                        View History
+                      </Typography>
+                    </Box>
+                  </CardActionArea>
+                </Card>
+              </Stack>
+            </Box> */}
+
+            <Box
+              sx={{
+                minHeight: '100vh',          
+                display: 'flex',             
+                flexDirection: 'column',     
+                alignItems: 'center',        
+                mt: 10,   
+                gap: 5                        
+              }}
+            >
+              <Card
+                elevation={3}
+                sx={{
+                  borderRadius: 3,
+                  maxWidth: 420,
+                  width: '100%',
+                  background: 'linear-gradient(135deg, #667eea 0%, rgb(170, 204, 241) 100%)',
+                  color: 'white',
+                }}
+                onClick={() => navigate('/start')}
+              >
+                <CardActionArea sx={{ p: 2.5, px: 4 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                    <AddIcon sx={{ fontSize: 32, filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.2))' }} />
+                    <Typography variant="h6" sx={{ fontWeight: 600, textShadow: '0 2px 4px rgba(0,0,0,0.2)', letterSpacing: '0.5px' }}>
+                      Start a new SR task
+                    </Typography>
+                  </Box>
+                </CardActionArea>
+              </Card>
+
+              <Card
+                elevation={3}
+                sx={{
+                  borderRadius: 3,
+                  maxWidth: 420,
+                  width: '100%',
+                  background: 'linear-gradient(135deg, #667eea 0%, rgb(170, 204, 241) 100%)',
+                  color: 'white',
+                }}
+                onClick={() => navigate('/history')}
+              >
+                <CardActionArea sx={{ p: 2.5, px: 4 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                    <HistoryIcon sx={{ fontSize: 32, filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.2))' }} />
+                    <Typography variant="h6" sx={{ fontWeight: 600, textShadow: '0 2px 4px rgba(0,0,0,0.2)', letterSpacing: '0.5px' }}>
+                      View History
+                    </Typography>
+                  </Box>
+                </CardActionArea>
+              </Card>
             </Box>
 
             {/* History Section */}
-            <Box sx={{ mb: 3 }}>
+            {/* <Box sx={{ mb: 3 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
                 <Typography variant="h5" sx={{ color: '#333', fontWeight: 600 }}>
                   History
@@ -366,7 +502,6 @@ const Dashboard = ({ token: propToken, setToken }) => {
                 </Button>
               </Box>
 
-              {/* History Cards */}
               <Grid container spacing={2}>
                 {historyData.slice(0, 6).map((item, index) => (
                   <Grid item xs={12} sm={6} md={4} key={item.history_id || index}>
@@ -414,7 +549,7 @@ const Dashboard = ({ token: propToken, setToken }) => {
                   </Grid>
                 ))}
               </Grid>
-            </Box>
+            </Box> */}
           </Box>
         ) : (
           // Profile Content

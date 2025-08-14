@@ -1,9 +1,9 @@
 import React, { useRef, useEffect } from "react";
 
 /**
- * @param {string} url - tiff图片url
- * @param {number} brightness - 亮度
- * @param {number} contrast - 对比度
+ * @param {string} url 
+ * @param {number} brightness - light
+ * @param {number} contrast - contrast
  */
 const TiffCanvas = ({ url, brightness = 0, contrast = 1 }) => {
   const canvasRef = useRef(null);
@@ -11,7 +11,7 @@ const TiffCanvas = ({ url, brightness = 0, contrast = 1 }) => {
   useEffect(() => {
     if (!url || !window.UTIF) return;
 
-    let isUnmounted = false; // 卸载保护
+    let isUnmounted = false; 
 
     const fetchAndDraw = async () => {
       try {
@@ -23,17 +23,15 @@ const TiffCanvas = ({ url, brightness = 0, contrast = 1 }) => {
         const width = ifds[0].width;
         const height = ifds[0].height;
 
-        // 亮度对比度处理
         for (let i = 0; i < rgba.length; i += 4) {
           for (let c = 0; c < 3; c++) {
             let val = rgba[i + c];
-            val = ((val - 128) * contrast) + 128; // 对比度
-            val = val + brightness; // 亮度
+            val = ((val - 128) * contrast) + 128; 
+            val = val + brightness; 
             rgba[i + c] = Math.max(0, Math.min(255, val));
           }
         }
 
-        // 判空，避免组件卸载或还没挂载时报错
         const canvas = canvasRef.current;
         if (!canvas || isUnmounted) return;
         canvas.width = width;
@@ -43,12 +41,11 @@ const TiffCanvas = ({ url, brightness = 0, contrast = 1 }) => {
         imgData.data.set(rgba);
         ctx.putImageData(imgData, 0, 0);
       } catch (err) {
-        console.error("TIFF加载失败:", err);
+        console.error("TIFFload failed:", err);
       }
     };
     fetchAndDraw();
 
-    // 清理函数，防止内存泄漏与异步操作未完成导致的报错
     return () => { isUnmounted = true; };
   }, [url, brightness, contrast]);
 

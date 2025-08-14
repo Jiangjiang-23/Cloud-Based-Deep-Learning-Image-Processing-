@@ -1,9 +1,10 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 
-const ProgressBar = ({ currentStage }) => {
+const ProgressBar = ({ currentStage,hideUpload = false }) => {
   const stages = [
-    'upload',
+    ...(hideUpload ? [] : ['upload']),
+    'history',
     'preview',
     'preprocess', 
     'train & infer',
@@ -16,6 +17,7 @@ const ProgressBar = ({ currentStage }) => {
   const getStageIndex = (stage) => {
     const stageMap = {
       'upload': 0,
+      'history': 0,
       'preview': 1,
       'preprocess': 2,
       'train & infer': 3,
