@@ -36,21 +36,20 @@ describe('Dashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
-    // Provide a benign default to avoid console errors in tests that don’t care
     axios.get.mockResolvedValue({ data: {} })
   })
 
   test('renders core UI and navigates via action buttons', async () => {
+    axios.get
+      .mockResolvedValueOnce({ data: { avatarUrl: '', username: 'u', email: 'e', organization: 'o' } })
+      .mockResolvedValueOnce({ data: [] })
+
     renderDash({ token: 'tok' })
 
-    // Title
-    expect(
-      screen.getByRole('heading', { name: /choose a task/i })
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /dashboard/i })).toBeInTheDocument()
 
-    // Buttons
-    const srBtn = screen.getByRole('button', { name: /super-resolution/i })
-    const histBtn = screen.getByRole('button', { name: /view history/i })
+    const srBtn = await screen.findByRole('button', { name: /start a new sr task/i })
+    const histBtn = await screen.findByRole('button', { name: /view history/i })
 
     await userEvent.click(srBtn)
     expect(navigateMock).toHaveBeenCalledWith('/start')
@@ -60,7 +59,10 @@ describe('Dashboard', () => {
   })
 
   test('fetches avatar when token is present and stores it in localStorage', async () => {
-    axios.get.mockResolvedValueOnce({ data: { avatarUrl: 'https://img.test/u.png' } })
+    axios.get
+      .mockResolvedValueOnce({ data: { avatarUrl: 'https://img.test/u.png', username: 'u', email: 'e', organization: 'o' } })
+      .mockResolvedValueOnce({ data: [] })
+
     renderDash({ token: 'tok' })
 
     await waitFor(() => {
@@ -69,37 +71,41 @@ describe('Dashboard', () => {
       })
     })
 
-    // Avatar element exists; check localStorage side effect
-    expect(localStorage.getItem('avatar')).toBe('https://img.test/u.png')
+    await waitFor(() => {
+      expect(localStorage.getItem('avatar')).toBe('https://img.test/u.png')
+    })
   })
 
-  test('clicking avatar navigates to /profile', async () => {
-    axios.get.mockResolvedValueOnce({ data: { avatarUrl: '' } })
-    const { container } = renderDash({ token: 'tok' })
+  test('opens Profile panel when clicking Profile in sidebar', async () => {
+    axios.get
+      .mockResolvedValueOnce({ data: { avatarUrl: '', username: 'u', email: 'e', organization: 'o' } })
+      .mockResolvedValueOnce({ data: [] })
 
-    // MUI Avatar fallback is an SVG without accessible name,
-    // so target the avatar container instead of role="img"
-    const avatarRoot = container.querySelector('[class*="MuiAvatar-root"]')
-    expect(avatarRoot).toBeTruthy()
+    renderDash({ token: 'tok' })
 
-    await userEvent.click(avatarRoot)
-    expect(navigateMock).toHaveBeenCalledWith('/profile')
+    expect(await screen.findByRole('heading', { name: /dashboard/i })).toBeInTheDocument()
+
+    const profileBtn = screen.getByRole('button', { name: /profile/i })
+    await userEvent.click(profileBtn)
+
+    expect(await screen.findByRole('heading', { name: /profile/i })).toBeInTheDocument()
   })
 
-    test('shows Logout with token; hides it without token; no fetch without token', async () => {
-    // With token → Logout is shown
+  test('shows Logout with token; hides it without token; no fetch without token', async () => {
+    axios.get
+      .mockResolvedValueOnce({ data: { avatarUrl: '', username: 'u', email: 'e', organization: 'o' } })
+      .mockResolvedValueOnce({ data: [] })
     const first = renderDash({ token: 'tok' })
-    expect(screen.getByRole('button', { name: /logout/i })).toBeInTheDocument()
 
-    // Unmount the first render before rendering again
+    expect(await screen.findByRole('heading', { name: /dashboard/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /logout/i })).toBeInTheDocument()
     first.unmount()
 
-    // Without token → Logout hidden and no fetch made
     vi.clearAllMocks()
     axios.get.mockClear()
 
     renderDash({ token: '' })
     expect(screen.queryByRole('button', { name: /logout/i })).not.toBeInTheDocument()
     expect(axios.get).not.toHaveBeenCalled()
-    })
+  })
 })
