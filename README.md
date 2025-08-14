@@ -111,6 +111,18 @@ npm run build
 * **Backend (API + built frontend)**: `http://127.0.0.1:5000`
 * **Frontend (development mode)**: `http://127.0.0.1:5173` (only if running `npm run dev`)
 
+### 5) Example Workflow
+
+1. **Login** with your account.
+2. **Upload** your LR and HR datasets in the *Preprocess* page.
+3. **Run Preprocessing** to crop and prepare datasets.
+4. **Preview** the output of preprocessing slices.
+5. **Start Stage1 Training** and monitor progress in real time.
+6. **Start Stage1 inference** output  3D_SR_xz.h5 and 3D_SR_yz.h5 which are the input of Stage2
+7. **Start Stage2 Training** after Stage1 inference completes.
+8. **Start Stage2 inference** output 3D_Final.h5 file.
+9. **Download** the final 3D reconstructed volume as ZIP.
+
 ---
 
 ## 📂 Suggested Project Structure
@@ -133,84 +145,56 @@ microct-platform/
 │  ├─ package.json
 │  └─ vite.config.*
 ├─ docker-compose.yml
+├─ user_data/
+│  └─ db/
+│   └─ <username>/
+│        └─ <history_id>/
+│          ├─ lr/                    # Raw LR input files
+│          ├─ hr/                    # Raw HR input files
+│          ├─ lr_preprocessed/       # Preprocessed LR volumes (.h5)
+│          ├─ hr_preprocessed/       # Preprocessed HR volumes (.h5)
+│          ├─ Train/
+│          │   ├─ Stage1/
+│          │   └─ Stage2/
+│          ├─ Test/
+│          │   ├─ Stage1/
+│          │   └─ Stage2/
+│          ├─ Inference/
+│          │   ├─ Stage1/            # E.g., 3D_SR_yz.h5, 3D_SR_xz.h5
+│          │   └─ Stage2/            # E.g., 3D_Final.h5, TIFF stacks
+│          ├─ checkpoints/
+│          │   ├─ stage1/            # E.g., 10.pt, 20.pt ...
+│          │   └─ stage2/
+│          ├─ metadata.json
+│          └─ logs/                  # Optional: training/inference logs
 └─ README.md
 ```
 
 ---
 
 
-## 🐳 Docker Deployment (optional)
 
-### docker-compose.yml (example)
+### Prerequisite
+Make sure [Docker](https://docs.docker.com/get-docker/) is installed on your machine.
 
-```yaml
-version: "3.9"
-services:
-  api:
-    build: ./backend
-    env_file: ./backend/.env
-    ports: ["5000:5000"]
-    volumes:
-      - /srv/microct/uploads:/uploads
-    depends_on: [mongo]
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - capabilities: ["gpu"]  # needs nvidia-container-runtime
-  frontend:
-    build: ./frontend
-    ports:
-      - "8080:80"
-  mongo:
-    image: mongo:7
-    volumes:
-      - mongo-data:/data/db
-volumes:
-  mongo-data:
-```
+### Step 1 — Build the image
+From the project root directory:
+docker build -t myproject .
 
-Run:
+### Step 2 -run
+docker run -d \
+  --name myproject \
+  -p 5005:5005 \
+  --env-file backend/.env \
+  -v $(pwd)/user_data:/user_data \
+  myproject
+### Step 3-Access the application
+http://127.0.0.1:5005
 
-```bash
-docker compose up -d --build
-```
 
-> For GPU: install `nvidia-container-toolkit` and configure Docker runtime.
+
 
 ---
-
-## 🔌 REST API (Examples)
-
-### Auth
-
-```bash
-# Login (returns JWT)
-curl -s -X POST http://localhost:5000/auth/login   -H "Content-Type: application/json"   -d '{"username":"alice","password":"secret"}'
-```
-
-### Submit Stage 1 Inference
-
-```bash
-JWT=... # paste token
-curl -X POST "http://localhost:5000/inference/stage1?history_id=history_123"   -H "Authorization: Bearer $JWT"   -F "lr_volume=@/path/to/lr.h5"
-```
-
-### Check Progress
-
-```bash
-curl -s "http://localhost:5000/train-progress?history_id=history_123&stage=stage1"   -H "Authorization: Bearer $JWT"
-```
-
-**Response (example):**
-```json
-{
-  "status": "running",
-  "progress": 47,
-  "current_epoch": 3,
-  "current_iter": 120
-}
-```
 
 ### Download Results
 
@@ -222,7 +206,6 @@ curl -L -o outputs.zip   "http://localhost:5000/download-stage2-zip?history_id=h
 
 ---
 
-
 ## 🧪 Development & Testing
 
 - **Code style**: Black/Flake8 (Python), ESLint/Prettier (JS)
@@ -230,10 +213,90 @@ curl -L -o outputs.zip   "http://localhost:5000/download-stage2-zip?history_id=h
 - **Migrations**: Handle via custom scripts if schema changes
 - **Pre-commit**: Recommended for consistency
 
+This project ships with two helper scripts to run tests end‑to‑end:
+
+- **Backend tests:** `.backend/tests/run_tests.sh`
+- **Frontend tests:** `.Project_v1.0/tests/run_frontend_tests.sh`
+
 ```bash
 # Backend tests
-cd backend && pytest -q
+cd tests
+bash ./run_tests.sh
+# Frontend tests
+cd tests
+bash ./run_frontend_tests.sh
 ```
+
+### Backend Test Coverage
+
+Current backend tests (pytest) cover:
+
+- **`test_auth_basic.py`**
+  - User registration (`/api/register`) and login (`/api/login`).
+  - Authentication error handling (invalid token, missing fields).
+  - JWT-protected endpoint access checks.
+
+- **`test_password_reset.py`**
+  - Sending password reset code (`/api/send-reset-code`) for registered email.
+  - Verifying reset code (`/api/verify-reset-code`) and updating password.
+
+- **`test_upload_merge.py`**
+  - Creating a new history (`/api/new-history`).
+  - Uploading file chunks (`/api/upload-chunk`) and merging them (`/api/merge-chunks`).
+  - Validating merged file integrity.
+
+- **`test_preprocess.py`**
+  - Running preprocessing (`/api/run_preprocess`) on uploaded files.
+  - Polling preprocessing progress (`/api/preprocess-progress`).
+  - Fetching preprocessed file previews (`/api/preprocess-preview`).
+
+- **`test_h5_endpoints.py`**
+  - Fetching HDF5 metadata (`/api/h5-meta`).
+  - Retrieving specific HDF5 slices (`/api/h5-slice`) with correct dimensions.
+
+- **`test_train_progress.py`**
+  - Starting Stage 1 training (`/api/train-stage`).
+  - Checking training progress (`/api/train-progress`) and verifying `total_epoch`.
+
+---
+
+### Frontend Test Coverage
+
+Current frontend tests (Vitest + @testing-library/react) cover:
+
+- **`Dashboard.test.jsx`**
+  - Renders the dashboard UI and navigates via action buttons.
+  - Fetches and stores the avatar when a token is present.
+  - Opens the Profile page from the avatar.
+  - Shows/hides the Logout button depending on authentication state.
+
+- **`Preprocess.test.jsx`**
+  - Initial render shows previews and control buttons.
+  - Runs preprocessing (`POST /api/run_preprocess`) and refreshes previews/meta.
+  - Navigates to "Train & Infer" with the correct `history_id`.
+  - Handles missing token (no requests, hides Logout).
+
+- **`TrainingStage2.test.jsx`**
+  - Auto-starts Stage 2 training on mount, opens SSE stream, enables "NEXT" after completion.
+  - STOP and CONTINUE buttons send correct requests and toggle state.
+  - Fetches and displays preview images while training.
+  - Avatar click navigates to profile; Logout visible only with token.
+
+- **`Login.test.jsx`**
+  - Renders login form and accepts username/password input.
+  - Sends login request and stores JWT token on success.
+  - Displays error message on failed login attempt.
+
+- **`History.test.jsx`**
+  - Fetches job history list from `/api/history`.
+  - Displays available history entries with correct labels.
+  - Navigates to preprocess or training pages when items are selected.
+
+- **`InferParameter.test.jsx`**
+  - Loads available histories and checkpoints on mount.
+  - Auto-selects last history item if none is chosen.
+  - Sends inference request with selected parameters.
+  - Displays inference results or error messages.
 
 ---
 
